@@ -67,7 +67,15 @@ function makePassword() {
 async function loginOwner() {
   const owner = read(paths.owner, null);
   if (!owner) throw new Error(`no owner account yet — run "provision.mjs register" first`);
-  const data = must(await api('auth/login', { method: 'POST', body: { email: owner.email, password: owner.password } }), 'owner login', 200);
+  const attempt = (consent) => api('auth/login', { method: 'POST', body: { email: owner.email, password: owner.password, ...(consent ? { consent } : {}) } });
+  let res = await attempt();
+  // F24: a terms bump re-gates login; the server accepts fresh consent on the
+  // same request. Retry once with the versions the server names.
+  if (res.status === 403 && res.data && res.data.code === 'CONSENT_STALE' && res.data.current) {
+    const { terms, privacy } = res.data.current;
+    res = await attempt({ terms, privacy });
+  }
+  const data = must(res, 'owner login', 200);
   return { owner, token: data.access_token, role: data.role };
 }
 
