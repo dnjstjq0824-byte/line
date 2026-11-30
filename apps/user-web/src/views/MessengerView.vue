@@ -819,8 +819,10 @@ async function selectChat(convId: string) {
         }
       }
     }
-    scrollToBottom()
     await Promise.all([loadChats(), loadPolls(convId)])
+    // Scroll after the list + poll re-renders land; the pin retries in
+    // useRoomScroll cover the async tail (proposal states, translations).
+    scrollToBottom()
     void loadProposalStates(convId)
   } catch (e: any) {
     if (selectedChatId.value === convId && version === chatSelectVersion && !messages.value.length) {
