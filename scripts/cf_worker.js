@@ -1497,6 +1497,9 @@ function noteLatest(conv, list) {
   const lastAt = list.length ? list[list.length - 1].created_at : null;
   if (lastAt && String(lastAt) > String(conv.updated_at || '')) conv.updated_at = lastAt;
 }
+// D1 caps bound parameters per query (classic limit 100); busy rooms carry
+// up to 500 hydrated rows, so id-list queries below fan out in batches.
+const D1_IN_BATCH = 50;
 async function hydrateConversation(cid) {
   const db = dbOf();
   if (!db || !cid) return;
@@ -1512,13 +1515,16 @@ async function hydrateReactions(messageIds) {
   const db = dbOf();
   if (!db || !messageIds.length) return;
   await ensureSchema();
-  const ph = messageIds.map(() => '?').join(',');
-  const { results } = await db.prepare(`SELECT message_id, user_id, emoji FROM message_reactions WHERE message_id IN (${ph})`).bind(...messageIds).all();
-  for (const r of results || []) {
-    if (!reactionStore.has(r.message_id)) reactionStore.set(r.message_id, new Map());
-    const rm = reactionStore.get(r.message_id);
-    if (!rm.has(r.emoji)) rm.set(r.emoji, new Set());
-    rm.get(r.emoji).add(r.user_id);
+  for (let i = 0; i < messageIds.length; i += D1_IN_BATCH) {
+    const slice = messageIds.slice(i, i + D1_IN_BATCH);
+    const ph = slice.map(() => '?').join(',');
+    const { results } = await db.prepare(`SELECT message_id, user_id, emoji FROM message_reactions WHERE message_id IN (${ph})`).bind(...slice).all();
+    for (const r of results || []) {
+      if (!reactionStore.has(r.message_id)) reactionStore.set(r.message_id, new Map());
+      const rm = reactionStore.get(r.message_id);
+      if (!rm.has(r.emoji)) rm.set(r.emoji, new Set());
+      rm.get(r.emoji).add(r.user_id);
+    }
   }
 }
 async function hydrateHidden(userId) {
@@ -2685,18 +2691,21 @@ async function refreshCachedProfiles(ids) {
   const stale = [...new Set(ids || [])].filter(id => id && usersById.has(id) && !officialAccounts.has(id) && !(at - (profileFreshAt.get(id) || 0) < ttl));
   if (!stale.length) return;
   for (const id of stale) profileFreshAt.set(id, at);
-  const ph = stale.map(() => '?').join(',');
-  const r = await db.prepare(`SELECT id, display_name, handle, bio, status_message, avatar_url, cover_url, avatar_color FROM users WHERE id IN (${ph})`).bind(...stale).all().catch(() => null);
-  for (const row of (r && r.results) || []) {
-    const u = usersById.get(row.id);
-    if (!u) continue;
-    if (row.display_name) u.display_name = row.display_name;
-    u.handle = row.handle || '';
-    u.bio = row.bio || '';
-    u.status_message = row.status_message || '';
-    u.avatar_url = row.avatar_url || '';
-    u.cover_url = row.cover_url || '';
-    u.avatar_color = row.avatar_color || '#4F7CFF';
+  for (let i = 0; i < stale.length; i += D1_IN_BATCH) {
+    const slice = stale.slice(i, i + D1_IN_BATCH);
+    const ph = slice.map(() => '?').join(',');
+    const r = await db.prepare(`SELECT id, display_name, handle, bio, status_message, avatar_url, cover_url, avatar_color FROM users WHERE id IN (${ph})`).bind(...slice).all().catch(() => null);
+    for (const row of (r && r.results) || []) {
+      const u = usersById.get(row.id);
+      if (!u) continue;
+      if (row.display_name) u.display_name = row.display_name;
+      u.handle = row.handle || '';
+      u.bio = row.bio || '';
+      u.status_message = row.status_message || '';
+      u.avatar_url = row.avatar_url || '';
+      u.cover_url = row.cover_url || '';
+      u.avatar_color = row.avatar_color || '#4F7CFF';
+    }
   }
 }
 async function hydrateUsersByIds(ids) {
@@ -2707,21 +2716,24 @@ async function hydrateUsersByIds(ids) {
   await ensureSchema();
   await refreshCachedProfiles(ids);
   for (const id of missing) profileFreshAt.set(id, Date.now());
-  const ph = missing.map(() => '?').join(',');
-  let rows = null;
-  if (!rolesTableAbsent) {
-    try {
-      const r = await db.prepare(`SELECT u.*, gr.role AS granted_role FROM users u LEFT JOIN luno_user_roles gr ON gr.user_id = u.id WHERE u.id IN (${ph})`).bind(...missing).all();
-      rows = r.results || [];
-    } catch (error) {
-      if (!missingRolesTable(error)) throw error;
+  for (let i = 0; i < missing.length; i += D1_IN_BATCH) {
+    const slice = missing.slice(i, i + D1_IN_BATCH);
+    const ph = slice.map(() => '?').join(',');
+    let rows = null;
+    if (!rolesTableAbsent) {
+      try {
+        const r = await db.prepare(`SELECT u.*, gr.role AS granted_role FROM users u LEFT JOIN luno_user_roles gr ON gr.user_id = u.id WHERE u.id IN (${ph})`).bind(...slice).all();
+        rows = r.results || [];
+      } catch (error) {
+        if (!missingRolesTable(error)) throw error;
+      }
     }
+    if (!rows) {
+      const r = await db.prepare(`SELECT * FROM users WHERE id IN (${ph})`).bind(...slice).all();
+      rows = r.results || [];
+    }
+    for (const row of rows) cacheUserRow(row, grantedRole(row.granted_role));
   }
-  if (!rows) {
-    const r = await db.prepare(`SELECT * FROM users WHERE id IN (${ph})`).bind(...missing).all();
-    rows = r.results || [];
-  }
-  for (const row of rows) cacheUserRow(row, grantedRole(row.granted_role));
 }
 // A-2: login-time D1 lookup by any identifier (email/handle/phone). The D1
 // row is authoritative: password changes, bans and deletions made on another
@@ -5330,7 +5342,7 @@ async function followedMap(userId) {
   }
 // F9: unsend removes the attachment bytes with the metadata rows so an R2
 // object never outlives its message (account purge covers the rest).
-// F29: hidden ids among the given page (bounded IN query; empty without D1).
+// F29: hidden ids among the given page (batched IN query; empty without D1).
 async function hiddenTargetIds(type, ids) {
   const out = new Set();
   const list = (ids || []).filter(Boolean);
@@ -5338,9 +5350,12 @@ async function hiddenTargetIds(type, ids) {
   const db = dbOf();
   if (!db) return out;
   await ensureSchema().catch(() => {});
-  const ph = list.map(() => '?').join(',');
-  const rows = (await db.prepare(`SELECT target_id FROM luno_hidden_targets WHERE target_type = ? AND target_id IN (${ph})`).bind(type, ...list).all().catch(() => ({ results: [] }))).results || [];
-  for (const r of rows) out.add(r.target_id);
+  for (let i = 0; i < list.length; i += D1_IN_BATCH) {
+    const slice = list.slice(i, i + D1_IN_BATCH);
+    const ph = slice.map(() => '?').join(',');
+    const rows = (await db.prepare(`SELECT target_id FROM luno_hidden_targets WHERE target_type = ? AND target_id IN (${ph})`).bind(type, ...slice).all().catch(() => ({ results: [] }))).results || [];
+    for (const r of rows) out.add(r.target_id);
+  }
   return out;
 }
 async function deleteAttachmentEverywhere(attId) {
