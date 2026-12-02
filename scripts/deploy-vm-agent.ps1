@@ -13,7 +13,12 @@ gcloud compute ssh $Vm --zone $Zone --quiet --command 'rm -rf luno/vm-agent; mkd
 gcloud compute scp --recurse tools/vm-agent/src tools/vm-agent/systemd tools/vm-agent/setup tools/vm-agent/test tools/vm-agent/package.json "${Vm}:luno/vm-agent/" --zone $Zone --quiet
 gcloud compute scp scripts/verify-cli-auth.sh scripts/setup-clis.sh scripts/sync-projects.sh scripts/vm-github-keys.sh "${Vm}:luno/" --zone $Zone --quiet
 $token = Join-Path $env:USERPROFILE '.luno-agent\vm-host-token'
-if (Test-Path $token) { gcloud compute scp $token "${Vm}:luno/host-token" --zone $Zone --quiet }
+# Move, not copy: the VM rotates the token on first start, so a PC copy is revoked at once and a
+# later deploy would overwrite the live token with it. Re-issue with provision-host.mjs if needed.
+if (Test-Path $token) {
+  gcloud compute scp $token "${Vm}:luno/host-token" --zone $Zone --quiet
+  if ($LASTEXITCODE -eq 0) { Remove-Item $token -Force }
+}
 
 Write-Host '[2/3] install'
 $start = if ($NoStart) { '' } else { '--start' }
