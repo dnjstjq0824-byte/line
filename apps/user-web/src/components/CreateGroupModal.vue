@@ -6,14 +6,19 @@ import { t } from '../store/session'
 import type { User } from '../../../shared/api'
 import { vDialog } from '../directives/dialog'
 import LunoIcon from './LunoIcon.vue'
+import { computed } from 'vue'
+import { isProjectBot, projectByBot } from '../store/agent'
 
 const groupTitle = defineModel<string>('groupTitle', { default: '' })
 const selectedFriendIds = defineModel<string[]>('selectedFriendIds', { default: () => [] })
 const joinLink = defineModel<string>('joinLink', { default: '' })
 
-defineProps<{
+const props = defineProps<{
   friends: User[]
 }>()
+// GCP remote dev (blueprint 3-1): project bots get their own checkbox section.
+const projectBots = computed(() => props.friends.filter((f) => isProjectBot(f.id)))
+const people = computed(() => props.friends.filter((f) => !isProjectBot(f.id)))
 
 const emit = defineEmits<{
   close: []
@@ -33,8 +38,15 @@ const emit = defineEmits<{
         <label>{{ t('mvGroupName') }}</label>
         <input v-model="groupTitle" :placeholder="t('mvGroupNamePh')" />
         <label>{{ t('mvGroupInvite').replace('{n}', String(selectedFriendIds.length)) }}</label>
+        <div v-if="projectBots.length" class="select-friends-scroll">
+          <strong>{{ t('agentProjectBots') }}</strong>
+          <label v-for="f in projectBots" :key="f.id" class="friend-check-item">
+            <input v-model="selectedFriendIds" type="checkbox" :value="f.id" />
+            <span>@{{ projectByBot(f.id)?.handle }} · {{ f.display_name }}</span>
+          </label>
+        </div>
         <div class="select-friends-scroll">
-          <label v-for="f in friends" :key="f.id" class="friend-check-item">
+          <label v-for="f in people" :key="f.id" class="friend-check-item">
             <input v-model="selectedFriendIds" type="checkbox" :value="f.id" />
             <span>{{ f.display_name }}</span>
           </label>

@@ -1,0 +1,10 @@
+# CLI 4개 구독 로그인 + 유료 API 키 0건 점검. 결과(JSON)를 러너가 상태 배지로 보낸다.
+[Unit]
+Description=LUNO CLI auth + zero-cost audit
+
+[Service]
+Type=oneshot
+User=agent
+Environment=PATH=/home/agent/.local/bin:/home/agent/.npm-global/bin:/usr/local/bin:/usr/bin:/bin
+Environment=HOME=/home/agent
+ExecStart=/bin/bash -c 'mkdir -p /home/agent/.local/state/luno-vm-agent && /opt/luno-vm-agent/scripts/verify-cli-auth.sh > /home/agent/.local/state/luno-vm-agent/health.json.tmp 2>&1; mv /home/agent/.local/state/luno-vm-agent/health.json.tmp /home/agent/.local/state/luno-vm-agent/health.json'

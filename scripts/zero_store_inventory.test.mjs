@@ -32,6 +32,7 @@ const STATIC = new Set([
   'SUPPORT_TICKET_CATEGORIES', // F30: frozen ticket vocabulary
   'REPORT_CATEGORIES', 'HIDE_TARGET_TYPES', // F29: frozen report + hide vocabularies
   'SITE_LANGS', // build 17: frozen front-page language list (mirrors apps/user-web/src/site-i18n.ts)
+  'HEALTH_FIELDS', // GCP remote dev: frozen whitelist of VM health fields (agent_host_jobs.mjs)
 ]);
 const EPHEMERAL = new Set([
   'activeSockets', 'AUTH_CTX', 'groupCallRooms',

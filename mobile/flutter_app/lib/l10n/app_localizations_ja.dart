@@ -2223,4 +2223,83 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get searchAddByIdHint => '友だち追加：相手のIDを正確に入力してください。';
+
+  @override
+  String get agentEngineAuto => '自動(Hermes)';
+
+  @override
+  String get agentEngineLabel => 'エンジン';
+
+  @override
+  String get agentMentionHint => 'メンションするプロジェクト';
+
+  @override
+  String get agentStop => '⏹ 作業中止';
+
+  @override
+  String get agentDiff => '📄 変更ファイル';
+
+  @override
+  String get agentSync => '🔄 Git同期';
+
+  @override
+  String get agentActionSent => '送信しました';
+
+  @override
+  String agentBadgeOk(String ok, String total) {
+    return '正常 $ok/$total';
+  }
+
+  @override
+  String get agentBadgeReauth => '再認証が必要';
+
+  @override
+  String get agentBadgeOffline => 'VMオフライン';
+
+  @override
+  String get agentStatusTitle => 'リモート開発サーバー';
+
+  @override
+  String get agentMem => 'メモリ';
+
+  @override
+  String get agentDisk => 'ディスク';
+
+  @override
+  String get agentLoggedIn => 'ログイン済み';
+
+  @override
+  String get agentUnchecked => '未確認';
+
+  @override
+  String get agentHermes => 'Hermes';
+
+  @override
+  String get agentInstalled => 'インストール済み';
+
+  @override
+  String get agentMissing => 'なし';
+
+  @override
+  String get agentPaidKeys => '有料APIキー';
+
+  @override
+  String agentPaidKeysCount(String n) {
+    return '$n件';
+  }
+
+  @override
+  String get agentQueue => '待ち';
+
+  @override
+  String agentLastCheck(String time) {
+    return '最終確認 $time';
+  }
+
+  @override
+  String get agentReauthHelp =>
+      '再認証: gcloud compute ssh luno-dev-vm --zone asia-northeast3-a → sudo -iu agent → bash ~/luno/setup-clis.sh login (CLI名)';
+
+  @override
+  String get agentProjectBots => 'プロジェクトボット';
 }

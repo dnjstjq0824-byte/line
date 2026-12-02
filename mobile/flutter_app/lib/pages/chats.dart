@@ -12,6 +12,7 @@ import '../theme/luno_theme.dart';
 import '../util/chat_time.dart';
 import '../util/channel_slot.dart';
 import '../util/app_l10n.dart';
+import '../state/agent_state.dart';
 
 /// Renders the list preview for a conversation's last message.
 /// The server sends an object ({id, kind, body, ...}); only the human
@@ -202,6 +203,7 @@ class _ChatsPageState extends State<ChatsPage> {
 
   void _groupDialog(BuildContext context) {
     final session = SessionScope.of(context, listen: false);
+    AgentState.instance.start(session.api);
     final title = TextEditingController();
     final picked = <String>{};
     showDialog<void>(
@@ -227,12 +229,24 @@ class _ChatsPageState extends State<ChatsPage> {
                     child: ListView(
                       shrinkWrap: true,
                       children: [
-                        for (final f in session.friends)
+                        // GCP remote dev: project bots first, as their own section.
+                        if (session.friends.any((f) => f is Map && AgentState.instance.isProjectBot('${f['id']}')))
+                          Padding(
+                            padding: const EdgeInsets.only(top: 4, bottom: 2),
+                            child: Text(context.l10n.agentProjectBots,
+                                style: const TextStyle(fontWeight: FontWeight.w700)),
+                          ),
+                        for (final f in [
+                          ...session.friends.where((f) => f is Map && AgentState.instance.isProjectBot('${f['id']}')),
+                          ...session.friends.where((f) => !(f is Map && AgentState.instance.isProjectBot('${f['id']}'))),
+                        ])
                           if (f is Map)
                             CheckboxListTile(
                               dense: true,
                               contentPadding: EdgeInsets.zero,
-                              title: Text('${f['display_name'] ?? ''}'),
+                              title: Text(AgentState.instance.isProjectBot('${f['id']}')
+                                  ? '@${AgentState.instance.projectByBot('${f['id']}')?['handle']} · ${f['display_name'] ?? ''}'
+                                  : '${f['display_name'] ?? ''}'),
                               value: picked.contains('${f['id']}'),
                               onChanged: (v) => setDialog(() {
                                 final id = '${f['id']}';

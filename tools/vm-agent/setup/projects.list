@@ -1,0 +1,8 @@
+# 처음 붙일 프로젝트(설계서 결정 D3: 활발한 6개). 형식: slug|표시 이름|PC 폴더명|git 원격(SSH 별칭) 또는 -|main 브랜치
+# slug = LUNO 핸들(@slug). 규칙: 소문자·숫자·_·. 3~20자, "luno" 는 예약어.
+luno_dev|LUNO|line|git@github-0824:dnjstjq0824-byte/line.git|main
+marketing|마케팅 엔진|marketing|git@github-0824:dnjstjq0824-byte/marketing.git|main
+alltravel|올인원 여행|all-on-one_travel_app|git@github-0824:dnjstjq0824-byte/all_in_one_travel.git|main
+otahub|OTA 허브|ota|git@github-ppk:dnjstjqppk-dev/ota-hub.git|main
+openmarket|오픈마켓|openmarket|git@github-ppk:dnjstjqppk-dev/openmarket.git|main
+aimusic|AI 뮤직|AImusic|git@github-0824:dnjstjq0824-byte/aimusic.git|main

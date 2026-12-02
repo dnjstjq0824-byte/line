@@ -145,6 +145,9 @@ import { STICKER_CATALOG, ORBIT_CREW_STICKERS, THEME_CATALOG, DEFAULT_PREFS, ACC
 // P2 split: D1 DDL lives in scripts/worker/schema.mjs; ensure* stays here
 // because schemaReady/dbOf are per-isolate (cold-start journey).
 import { LUNO_SCHEMA, LUNO_SCHEMA_BASE, LUNO_SCHEMA_PHASE1, LUNO_SCHEMA_PHASE1_COLS } from './worker/schema.mjs';
+// GCP remote dev (docs/GCP_LUNO_HERMES_BLUEPRINT.md): project bots, host token, engine chips.
+import { createAgentRoutes } from './worker/agent_routes.mjs';
+import { cleanEngine } from './worker/agent_meta.mjs';
 async function ensurePhase1Columns(db) {
   for (const [table, column, ddl] of LUNO_SCHEMA_PHASE1_COLS) {
     let cols = [];
@@ -3051,7 +3054,63 @@ function isBotApiRoute(p, method) {
   if (method === 'POST' && p === 'bot/jobs/claim') return true;
   if (method === 'POST' && /^bot\/jobs\/[\w-]+\/complete$/.test(p)) return true;
   if (method === 'POST' && p === 'attachments') return true;
+  // GCP remote dev: host-token routes (the handler re-checks the 'host' op).
+  if (p.startsWith('agent/host/')) return true;
   return false;
+}
+// GCP remote dev: one lazily built API object (agent_routes.mjs) over this
+// file's state. Created on first use so every helper below is defined.
+let agentApiInstance = null;
+function agentApi() {
+  if (agentApiInstance) return agentApiInstance;
+  agentApiInstance = createAgentRoutes({
+    db: dbOf, ensureSchema, json, bad, readJson, clip, uid, sha256Hex, rateLimit, persistAudit, userKind,
+    usersById, loadUserFromD1, conversations, messages, friendships, hydrateConversation, createDurableConversation,
+    pushPersistent, notify, notifyEnv, notifyMessagePreview, enqueueBotJob, botAllowListed, botMayAct, botKilled,
+    llmEnabled, createBotUser,
+    e2eeBlocks: async (conv) => (await e2eeEnforced()) && e2eeRoomTargeted(conv),
+  });
+  return agentApiInstance;
+}
+// L-01 bot issuance, shared by admin/bots and the agent registry.
+// Returns { bot } or { error, status }.
+async function createBotUser(displayName, handle) {
+  let botHandle = '';
+  if (handle) {
+    botHandle = String(handle).toLowerCase();
+    const rule = handleRuleError(botHandle);
+    if (rule === 'shape') return { error: 'handle must be 3-20 lowercase letters, digits, _ or .', status: 400 };
+    if (rule === 'reserved') return { error: 'handle is not available', status: 409 };
+    if (await handleTaken(botHandle)) return { error: 'handle is already taken', status: 409 };
+  } else {
+    botHandle = await allocateHandle('bot_');
+    if (!botHandle) return { error: 'could not allocate a unique handle', status: 500 };
+  }
+  const bot = {
+    id: uid(), email: `${botHandle}@bots.invalid`, handle: botHandle,
+    display_name: displayName, role: 'user', kind: 'bot', email_verified: 1,
+    bio: 'LUNO bot', created_at: new Date().toISOString()
+  };
+  const db = dbOf();
+  if (db) {
+    await ensureSchema();
+    try {
+      await db.prepare("INSERT INTO users (id, email, handle, password_hash, display_name, bio, kind, email_verified, created_at, updated_at) VALUES (?, ?, ?, '', ?, ?, 'bot', 1, datetime('now'), datetime('now'))")
+        .bind(bot.id, bot.email, bot.handle, bot.display_name, bot.bio).run();
+    } catch (err) {
+      if (/UNIQUE constraint|unique/i.test(String(err && err.message))) return { error: 'handle is already taken', status: 409 };
+      throw err;
+    }
+    await d1Run(db, "INSERT OR IGNORE INTO wallets (user_id, balance, updated_at) VALUES (?, 0, datetime('now'))", bot.id);
+  }
+  users.set(bot.email, bot);
+  usersById.set(bot.id, bot);
+  return { bot };
+}
+// GCP remote dev: what the runner needs to know about the author's message.
+function agentJobExtras(msg) {
+  const meta = msg && msg.metadata ? msg.metadata : {};
+  return { engine: cleanEngine(meta.engine), mentions: Array.isArray(meta.mentions) ? meta.mentions.filter(x => x !== 'all') : [] };
 }
 // L-02: direct bot mentions become mention jobs — one per mentioned bot per
 // message. Skipped when the switch/allowlist (L-17) denies, the bot is not a
@@ -3059,14 +3118,21 @@ function isBotApiRoute(p, method) {
 async function routeBotMentions(conv, authorId, msg) {
   const mentions = (msg.metadata && Array.isArray(msg.metadata.mentions) ? msg.metadata.mentions : []).filter(x => x && x !== 'all');
   if (!mentions.length) return;
+  // Blueprint 2-4: only a human's message can page a bot. A bot's reply that
+  // happens to contain @handles never becomes work (no reply loops).
+  const author = usersById.get(authorId) || await loadUserFromD1(authorId, 'user');
+  if (!author || userKind(author) === 'bot') return;
   if (!(await botMayAct(conv.id, authorId))) return;
+  const extras = agentJobExtras(msg);
+  let order = 0;
   for (const targetId of new Set(mentions)) {
     if (!conv.members.includes(targetId)) continue;
     const target = usersById.get(targetId) || await loadUserFromD1(targetId, 'user');
     if (!target || userKind(target) !== 'bot') continue;
     if (!(await botQuotaOk(targetId))) continue;
     await enqueueBotJob({ botId: targetId, roomId: conv.id, kind: 'mention',
-      payload: { message_id: msg.id, author_id: authorId, body: String(msg.body || '').slice(0, 4000) } });
+      payload: { message_id: msg.id, author_id: authorId, body: String(msg.body || '').slice(0, 4000),
+        created_at: msg.created_at, room_kind: conv.kind, mention_order: order++, ...extras } });
   }
 }
 // PC agent: a slash command in an allow-listed room becomes one command job
@@ -3097,6 +3163,13 @@ async function routeBotCommands(conv, authorId, msg) {
     const origSender = orig ? (usersById.get(orig.sender_id) || await loadUserFromD1(orig.sender_id, 'user')) : null;
     if (origSender && userKind(origSender) === 'bot') { replyBot = origSender.id; text = String(msg.body || '').trim(); }
   }
+  // Blueprint 3-1 (Zero-Slash): in a 1:1 room with a project bot, any plain
+  // sentence is work for that bot. Other bots keep the slash rule.
+  let natural = false;
+  if (!text && conv.kind === 'direct' && !mentions.length) {
+    const other = conv.members.find(x => x !== authorId);
+    if (other && await agentApi().lookup.isProjectBot(other)) { text = String(msg.body || '').trim(); natural = true; }
+  }
   if (!text) return false;
   if (!(await botMayAct(conv.id, authorId))) return false;
   const candidates = replyBot ? [replyBot] : (mentions.length ? [...new Set(mentions)] : conv.members);
@@ -3105,10 +3178,12 @@ async function routeBotCommands(conv, authorId, msg) {
     if (targetId === authorId || !conv.members.includes(targetId)) continue;
     const target = usersById.get(targetId) || await loadUserFromD1(targetId, 'user');
     if (!target || userKind(target) !== 'bot') continue;
+    // Project bots in a group answer only when @mentioned (or replied to).
+    if (!mentions.length && !replyBot && conv.kind !== 'direct' && await agentApi().lookup.isProjectBot(targetId)) continue;
     if (!(await botQuotaOk(targetId))) continue;
     await enqueueBotJob({ botId: targetId, roomId: conv.id, kind: 'command',
       payload: { message_id: msg.id, author_id: authorId, body: text.slice(0, 4000), created_at: msg.created_at,
-        ...(msg.reply_to ? { reply_to: msg.reply_to } : {}) } });
+        ...(msg.reply_to ? { reply_to: msg.reply_to } : {}), ...(natural ? { natural: true, room_kind: conv.kind } : {}), ...agentJobExtras(msg) } });
     queued++;
   }
   return queued > 0;
@@ -4412,6 +4487,11 @@ async function extended(p, request, url, me, token) {
   // L-06: bot scope tokens touch only the bot routes below; every other
   // authenticated route answers 403 for bots.
   if (userKind(me) === 'bot' && !isBotApiRoute(p, method)) return json({ error: 'forbidden' }, 403);
+  // GCP remote dev routes (host token + PO status/buttons). null = not ours.
+  if (p.startsWith('agent/') || p.endsWith('/agent-actions')) {
+    const agentRes = await agentApi().handle(p, method, request, url, me);
+    if (agentRes) return agentRes;
+  }
   ensureKeepMemo(myId);
   if (isDemoUser(CURRENT_ENV, myId)) ensureDemoConversationsForUser(myId);
   await hydrateHidden(myId);
@@ -4993,6 +5073,7 @@ async function followedMap(userId) {
         const dquota = await quotaConsumeRoom(myId);
         if (!dquota.ok) return json({ error: 'daily room quota exceeded', code: 'QUOTA_EXCEEDED' }, 429);
         const c = await createDurableConversation({ kind: 'direct', title: convTitle, members: [myId, ids[0]] });
+        await agentApi().lookup.autoAllowRoom(c, myId).catch(() => false);
         sendTo(c.members, { type: 'conversation.updated', conversation_id: c.id });
         return json(chatSummary(c, myId), 201);
       }
@@ -5001,6 +5082,8 @@ async function followedMap(userId) {
       const gquota = await quotaConsumeRoom(myId);
       if (!gquota.ok) return json({ error: 'daily room quota exceeded', code: 'QUOTA_EXCEEDED' }, 429);
       const c = await createDurableConversation({ kind: 'group', title, members: [myId, ...ids], owner_id: myId });
+      // GCP remote dev: an owner's room with project bots becomes a work room.
+      await agentApi().lookup.autoAllowRoom(c, myId).catch(() => false);
       await systemMessage(c.id, `${me.display_name}님이 그룹을 만들었습니다.`);
       sendTo(c.members, { type: 'conversation.updated', conversation_id: c.id });
       return json(chatSummary(c, myId), 201);
@@ -5108,6 +5191,7 @@ async function followedMap(userId) {
     }
     if (!added.length) return bad('초대할 수 있는 친구가 없습니다');
     await persistDurableConversation(conv);
+    await agentApi().lookup.autoAllowRoom(conv, myId).catch(() => false);
     await systemMessage(conv.id, `${me.display_name}님이 ${added.join(', ')}님을 초대했습니다.`);
     sendTo(conv.members, { type: 'conversation.updated', conversation_id: conv.id });
     return json(chatSummary(conv, myId), 201);
@@ -5296,8 +5380,15 @@ async function followedMap(userId) {
           return bad('첨부 파일을 찾을 수 없습니다', 404);
         }
       }
-      if (Array.isArray(meta.mentions)) {
+      // Blueprint 2-4: a bot's message never carries mention metadata, so no
+      // @handle in its text can ever page another bot.
+      if (Array.isArray(meta.mentions) && userKind(me) !== 'bot') {
         metadata.mentions = Array.from(new Set(meta.mentions.filter(x => (x === 'all' && conv.kind === 'group') || conv.members.includes(x)))).slice(0, 50);
+      }
+      // Blueprint 3-2: the engine chip under the composer (auto = Hermes).
+      if (kind === 'text' && userKind(me) !== 'bot' && typeof meta.engine === 'string' && meta.engine !== 'auto') {
+        const engine = cleanEngine(meta.engine);
+        if (engine !== 'auto') metadata.engine = engine;
       }
       if (meta.forwarded === true) metadata.forwarded = true;
       let replyTo;
@@ -6778,36 +6869,9 @@ function entitled(u, feature) {
       const b = await readJson(request);
       const displayName = clip(String(b.display_name || ''), 40);
       if (!displayName) return bad('display_name is required', 400);
-      let botHandle = '';
-      if (b.handle !== undefined && b.handle !== null && b.handle !== '') {
-        botHandle = String(b.handle).toLowerCase();
-        const rule = handleRuleError(botHandle);
-        if (rule === 'shape') return json({ error: 'handle must be 3-20 lowercase letters, digits, _ or .' }, 400);
-        if (rule === 'reserved') return json({ error: 'handle is not available' }, 409);
-        if (await handleTaken(botHandle)) return json({ error: 'handle is already taken' }, 409);
-      } else {
-        botHandle = await allocateHandle('bot_');
-        if (!botHandle) return json({ error: 'could not allocate a unique handle' }, 500);
-      }
-      const bot = {
-        id: uid(), email: `${botHandle}@bots.invalid`, handle: botHandle,
-        display_name: displayName, role: 'user', kind: 'bot', email_verified: 1,
-        bio: 'LUNO bot', created_at: new Date().toISOString()
-      };
-      const db = dbOf();
-      if (db) {
-        await ensureSchema();
-        try {
-          await db.prepare("INSERT INTO users (id, email, handle, password_hash, display_name, bio, kind, email_verified, created_at, updated_at) VALUES (?, ?, ?, '', ?, ?, 'bot', 1, datetime('now'), datetime('now'))")
-            .bind(bot.id, bot.email, bot.handle, bot.display_name, bot.bio).run();
-        } catch (err) {
-          if (/UNIQUE constraint|unique/i.test(String(err && err.message))) return json({ error: 'handle is already taken' }, 409);
-          throw err;
-        }
-        await d1Run(db, "INSERT OR IGNORE INTO wallets (user_id, balance, updated_at) VALUES (?, 0, datetime('now'))", bot.id);
-      }
-      users.set(bot.email, bot);
-      usersById.set(bot.id, bot);
+      const made = await createBotUser(displayName, (b.handle !== undefined && b.handle !== null && b.handle !== '') ? b.handle : '');
+      if (made.error) return json({ error: made.error }, made.status);
+      const bot = made.bot;
       await persistAudit(myId, 'bot.issue', bot.id);
       return json({ id: bot.id, email: bot.email, handle: bot.handle, display_name: bot.display_name, kind: 'bot' }, 201);
     }
@@ -6819,8 +6883,14 @@ function entitled(u, feature) {
       if (!bot) return json({ error: 'bot not found' }, 404);
       if (userKind(bot) !== 'bot') return json({ error: 'bot tokens are issued to bots only' }, 400);
       const b = await readJson(request);
+      // GCP remote dev: a host token is ops ['host'] alone over rooms ['*'];
+      // it can only reach agent/host/* routes (no room op ever matches '*').
+      if (Array.isArray(b.ops) && b.ops.includes('host')) {
+        if (b.ops.length !== 1) return bad('the host op cannot be combined with other ops', 400);
+        b.rooms = ['*'];
+      }
       const rooms = Array.isArray(b.rooms) ? b.rooms.map(r => clip(String(r || ''), 128)).filter(Boolean) : [];
-      const ops = Array.isArray(b.ops) ? [...new Set(b.ops.filter(o => o === 'read' || o === 'post' || o === 'propose'))] : [];
+      const ops = Array.isArray(b.ops) ? [...new Set(b.ops.filter(o => o === 'read' || o === 'post' || o === 'propose' || o === 'host'))] : [];
       if (!rooms.length) return bad('at least one room id is required', 400);
       if (!ops.length) return bad('at least one op (read, post, propose) is required', 400);
       const ttl = b.ttl_sec === undefined ? 86400 : Number(b.ttl_sec);

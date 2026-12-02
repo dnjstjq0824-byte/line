@@ -1,0 +1,13 @@
+{
+  "name": "luno-vm-agent",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "GCP VM runner: LUNO project bots -> Claude/Gemini/Codex/Muse CLIs (subscription login only) and Hermes via a 127.0.0.1 adapter.",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node src/index.mjs",
+    "adapter": "node src/hermes-adapter/server.mjs",
+    "test": "node --test \"test/*.test.mjs\""
+  }
+}

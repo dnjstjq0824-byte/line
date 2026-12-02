@@ -2240,4 +2240,83 @@ class AppLocalizationsTh extends AppLocalizations {
   @override
   String get searchAddByIdHint =>
       'เพิ่มเพื่อน: ป้อน ID ของเพื่อนให้ตรงทุกตัวอักษร';
+
+  @override
+  String get agentEngineAuto => 'อัตโนมัติ (Hermes)';
+
+  @override
+  String get agentEngineLabel => 'เอนจิน';
+
+  @override
+  String get agentMentionHint => 'กล่าวถึงโปรเจกต์';
+
+  @override
+  String get agentStop => '⏹ หยุดงาน';
+
+  @override
+  String get agentDiff => '📄 ไฟล์ที่เปลี่ยน';
+
+  @override
+  String get agentSync => '🔄 ซิงก์ Git';
+
+  @override
+  String get agentActionSent => 'ส่งคำขอแล้ว';
+
+  @override
+  String agentBadgeOk(String ok, String total) {
+    return 'ปกติ $ok/$total';
+  }
+
+  @override
+  String get agentBadgeReauth => 'ต้องเข้าสู่ระบบใหม่';
+
+  @override
+  String get agentBadgeOffline => 'VM ออฟไลน์';
+
+  @override
+  String get agentStatusTitle => 'สถานะเซิร์ฟเวอร์พัฒนา';
+
+  @override
+  String get agentMem => 'หน่วยความจำ';
+
+  @override
+  String get agentDisk => 'ดิสก์';
+
+  @override
+  String get agentLoggedIn => 'เข้าสู่ระบบแล้ว';
+
+  @override
+  String get agentUnchecked => 'ยังไม่ตรวจ';
+
+  @override
+  String get agentHermes => 'Hermes';
+
+  @override
+  String get agentInstalled => 'ติดตั้งแล้ว';
+
+  @override
+  String get agentMissing => 'ไม่มี';
+
+  @override
+  String get agentPaidKeys => 'คีย์ API แบบเสียเงิน';
+
+  @override
+  String agentPaidKeysCount(String n) {
+    return '$n';
+  }
+
+  @override
+  String get agentQueue => 'คิว';
+
+  @override
+  String agentLastCheck(String time) {
+    return 'ตรวจล่าสุด $time';
+  }
+
+  @override
+  String get agentReauthHelp =>
+      'Re-login: gcloud compute ssh luno-dev-vm --zone asia-northeast3-a → sudo -iu agent → bash ~/luno/setup-clis.sh login (CLI name)';
+
+  @override
+  String get agentProjectBots => 'บอตโปรเจกต์';
 }

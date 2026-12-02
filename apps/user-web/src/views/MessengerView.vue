@@ -23,6 +23,7 @@ import StoryCreateModal from '../components/StoryCreateModal.vue'
 import VoomCreateModal from '../components/VoomCreateModal.vue'
 import OpenChatCreateModal from '../components/OpenChatCreateModal.vue'
 import CreateGroupModal from '../components/CreateGroupModal.vue'
+import { agentEnabled, engineFor, roomProjects, startAgentPolling, takeMentions } from '../store/agent'
 import ForwardPickerModal from '../components/ForwardPickerModal.vue'
 import AddFriendModal from '../components/AddFriendModal.vue'
 import NewCallModal from '../components/NewCallModal.vue'
@@ -898,13 +899,17 @@ async function sendMessage() {
   const timeout = setTimeout(() => controller.abort(), 30000)
   draftMessage.value = ''
   replyToMessage.value = null
+  // GCP remote dev: engine chip + picked @mentions ride along in project-bot rooms.
+  const agentMeta = kind === 'text' && agentEnabled.value && roomProjects((room?.members || []).map((u) => u.id)).length
+    ? { engine: engineFor(convId), mentions: takeMentions(convId, body) } : null
   try {
     error.value = ''
     const res = await api<{ message: Message }>(`/api/v1/conversations/${convId}/messages`, 'POST', {
       client_id: clientId,
       kind,
       body: wireBody,
-      ...(replyId ? { reply_to: replyId } : {})
+      ...(replyId ? { reply_to: replyId } : {}),
+      ...(agentMeta ? { metadata: agentMeta } : {})
     }, controller.signal)
     if (currentUser.value?.id !== senderId) return
     if (selectedChatId.value === convId && !messages.value.some(m => m.id === res.message.id)) {
@@ -1246,6 +1251,8 @@ const {
 
 onMounted(async () => {
   document.addEventListener('visibilitychange', handleVisibilityChange)
+  // GCP remote dev: project bots + VM status (no UI for accounts not on the allowlist).
+  startAgentPolling()
   // Reconcile durable messages when an edge isolate cannot fan out to another one.
   startMessageSyncLoop()
   if (typeof window !== 'undefined') {

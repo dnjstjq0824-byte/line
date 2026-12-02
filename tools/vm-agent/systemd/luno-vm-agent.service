@@ -1,0 +1,21 @@
+# LUNO VM 러너: 프로젝트 봇 작업을 가져와 구독 CLI로 실행한다. 재부팅 후 자동 시작, 죽으면 10초 뒤 재시작.
+[Unit]
+Description=LUNO VM agent (project bots -> subscription CLIs)
+After=network-online.target luno-hermes-adapter.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=agent
+WorkingDirectory=/opt/luno-vm-agent
+Environment=PATH=/home/agent/.local/bin:/home/agent/.npm-global/bin:/usr/local/bin:/usr/bin:/bin
+Environment=HOME=/home/agent
+# 유료 API 키는 여기 절대 넣지 않는다(verify-cli-auth.sh 가 이 파일도 검사한다).
+ExecStart=/usr/bin/node /opt/luno-vm-agent/src/index.mjs
+Restart=always
+RestartSec=10
+KillMode=mixed
+TimeoutStopSec=30
+
+[Install]
+WantedBy=multi-user.target

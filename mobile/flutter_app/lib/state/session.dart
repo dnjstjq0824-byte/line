@@ -20,6 +20,7 @@ import 'package:web_socket_channel/web_socket_channel.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import '../api/client.dart';
+import 'agent_state.dart';
 import '../e2ee/backup.dart' as e2eebk;
 import '../e2ee/codec.dart';
 import '../e2ee/files.dart';
@@ -725,6 +726,8 @@ class SessionController extends ChangeNotifier {
     ]);
     chats = localizeKeepRooms(resultsList[0]['conversations'] ?? [], strings);
     friends = resultsList[1]['friends'] ?? [];
+    // GCP remote dev: project bots + VM status (no UI unless allow-listed).
+    AgentState.instance.start(api);
     officialAccounts = officialAccountsOf(resultsList[2]);
     feedPosts = feedPostsOf(resultsList[3]);
     stories = storyCardsOf(resultsList[4], locale);

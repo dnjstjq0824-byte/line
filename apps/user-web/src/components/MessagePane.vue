@@ -20,6 +20,10 @@ import LunoIcon from './LunoIcon.vue'
 import { vDialog } from '../directives/dialog'
 import MessageAttachment from './MessageAttachment.vue'
 import PcAgentBar from './PcAgentBar.vue'
+import AgentComposerBar from './AgentComposerBar.vue'
+import AgentActions from './AgentActions.vue'
+import AgentStatusBadge from './AgentStatusBadge.vue'
+import { agentEnabled, isProjectBot, roomProjects } from '../store/agent'
 import type { DrawerTab } from './ChatList.vue'
 
 export interface PinnedItem { message_id: string; pinned_by: string; pinned_at: string; body?: string }
@@ -142,6 +146,13 @@ const newNoteBody = defineModel<string>('newNoteBody', { required: true })
 const newAlbumTitle = defineModel<string>('newAlbumTitle', { required: true })
 const replyToMessage = defineModel<Message | null>('replyToMessage', { required: true })
 const draftMessage = defineModel<string>('draftMessage', { required: true })
+// GCP remote dev: rooms with project bots get engine chips, @ popup, buttons and the status badge.
+const roomMemberIds = computed(() => (props.selectedChat?.members || []).map((u) => u.id))
+const isAgentRoom = computed(() => agentEnabled.value && roomProjects(roomMemberIds.value).length > 0)
+function agentMeta(msg: Message): { actions?: string[]; pr_url?: string } | null {
+  const a = (msg.metadata as any)?.agent
+  return a && !msg.unsent && isProjectBot(msg.sender_id) ? a : null
+}
 const showStickerPicker = defineModel<boolean>('showStickerPicker', { required: true })
 const activeStickerCategory = defineModel<'All' | LunoSticker['character']>('activeStickerCategory', { required: true })
 const stickerReplay = defineModel<Record<string, number>>('stickerReplay', { required: true })
@@ -396,6 +407,7 @@ const PHOTO_EFFECT_FILTER: Record<string, string> = { none: 'none', gray: 'grays
           <span class="lx-room-name-text">{{ selectedChat.title }}</span>
           <span v-if="selectedChat.kind === 'group'" class="lx-row-count" :title="t('lxMembers')">{{ selectedChat.member_count || 2 }}</span>
           <span v-if="selectedChat.official" class="badge-verified">{{ t('mvOfficialChannel') }}</span>
+          <AgentStatusBadge v-if="isAgentRoom" />
         </div>
         <!-- Shown only while the live connection is not up; a healthy room needs no status line. -->
         <small v-if="realtimeState !== 'connected'" class="lx-room-state ln-connection-state" :data-state="realtimeState" role="status">
@@ -729,6 +741,7 @@ const PHOTO_EFFECT_FILTER: Record<string, string> = { none: 'none', gray: 'grays
                 <div v-else-if="!msg.unsent && msg.kind === 'proposal' && proposalState(msg) !== 'pending'" class="bubble-decided-mark">
                   {{ proposalState(msg) === 'approved' ? t('apprApprovedState') : t('apprRejectedState') }}
                 </div>
+                <AgentActions v-if="agentMeta(msg)" :conversation-id="selectedChatId" :message-id="msg.id" :actions="agentMeta(msg)?.actions || []" :pr-url="agentMeta(msg)?.pr_url" />
                 <LinkPreview v-if="msg.kind === 'text' && !msg.unsent && !msg._e2eeError" :text="msg.body" :enabled="linkPreviewsEnabled" :sealed="msg._e2ee === true" :room="selectedChatId" />
 
                 <!-- A15: voice-AI result box (STT transcript, TTS/STT guidance) -->
@@ -898,7 +911,16 @@ const PHOTO_EFFECT_FILTER: Record<string, string> = { none: 'none', gray: 'grays
       </div>
 
       <!-- A12: runner presence + command chips above the composer in bot rooms. -->
+      <AgentComposerBar
+        v-if="isAgentRoom"
+        :conversation-id="selectedChatId"
+        :member-ids="roomMemberIds"
+        :draft="draftMessage"
+        :group="selectedChat.kind === 'group'"
+        @insert="draftMessage = $event"
+      />
       <PcAgentBar
+        v-else
         :conversation-id="selectedChatId"
         :disabled="sendingConversations.has(selectedChatId)"
         @command="emit('send-command', $event)"

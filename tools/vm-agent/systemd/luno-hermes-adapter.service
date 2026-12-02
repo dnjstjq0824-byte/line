@@ -1,0 +1,17 @@
+# 헤르메스 전용 OpenAI 호환 어댑터. 127.0.0.1:8787 에만 열리고 구독 CLI만 호출한다.
+[Unit]
+Description=LUNO Hermes local adapter (127.0.0.1 only, subscription CLIs)
+After=network-online.target
+
+[Service]
+Type=simple
+User=agent
+WorkingDirectory=/opt/luno-vm-agent
+Environment=PATH=/home/agent/.local/bin:/home/agent/.npm-global/bin:/usr/local/bin:/usr/bin:/bin
+Environment=HOME=/home/agent
+ExecStart=/usr/bin/node /opt/luno-vm-agent/src/hermes-adapter/server.mjs
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

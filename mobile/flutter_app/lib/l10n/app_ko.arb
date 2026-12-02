@@ -3069,5 +3069,119 @@
   "searchAddByIdHint": "친구 추가: 상대의 ID를 정확히 입력하세요.",
   "@searchAddByIdHint": {
     "description": "Search page: friend search is by exact ID only"
+  },
+  "agentEngineAuto": "자동(헤르메스)",
+  "@agentEngineAuto": {
+    "description": "GCP remote dev agent UI: agentEngineAuto"
+  },
+  "agentEngineLabel": "작업 엔진",
+  "@agentEngineLabel": {
+    "description": "GCP remote dev agent UI: agentEngineLabel"
+  },
+  "agentMentionHint": "멘션할 프로젝트",
+  "@agentMentionHint": {
+    "description": "GCP remote dev agent UI: agentMentionHint"
+  },
+  "agentStop": "⏹ 작업 중단",
+  "@agentStop": {
+    "description": "GCP remote dev agent UI: agentStop"
+  },
+  "agentDiff": "📄 변경 파일 보기",
+  "@agentDiff": {
+    "description": "GCP remote dev agent UI: agentDiff"
+  },
+  "agentSync": "🔄 Git 동기화",
+  "@agentSync": {
+    "description": "GCP remote dev agent UI: agentSync"
+  },
+  "agentActionSent": "요청을 보냈습니다",
+  "@agentActionSent": {
+    "description": "GCP remote dev agent UI: agentActionSent"
+  },
+  "agentBadgeOk": "정상 {ok}/{total}",
+  "@agentBadgeOk": {
+    "description": "GCP remote dev agent UI: agentBadgeOk",
+    "placeholders": {
+      "ok": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "agentBadgeReauth": "재인증 필요",
+  "@agentBadgeReauth": {
+    "description": "GCP remote dev agent UI: agentBadgeReauth"
+  },
+  "agentBadgeOffline": "VM 꺼짐",
+  "@agentBadgeOffline": {
+    "description": "GCP remote dev agent UI: agentBadgeOffline"
+  },
+  "agentStatusTitle": "원격 개발 서버 상태",
+  "@agentStatusTitle": {
+    "description": "GCP remote dev agent UI: agentStatusTitle"
+  },
+  "agentMem": "메모리",
+  "@agentMem": {
+    "description": "GCP remote dev agent UI: agentMem"
+  },
+  "agentDisk": "디스크",
+  "@agentDisk": {
+    "description": "GCP remote dev agent UI: agentDisk"
+  },
+  "agentLoggedIn": "로그인됨",
+  "@agentLoggedIn": {
+    "description": "GCP remote dev agent UI: agentLoggedIn"
+  },
+  "agentUnchecked": "미확인",
+  "@agentUnchecked": {
+    "description": "GCP remote dev agent UI: agentUnchecked"
+  },
+  "agentHermes": "헤르메스",
+  "@agentHermes": {
+    "description": "GCP remote dev agent UI: agentHermes"
+  },
+  "agentInstalled": "설치됨",
+  "@agentInstalled": {
+    "description": "GCP remote dev agent UI: agentInstalled"
+  },
+  "agentMissing": "없음",
+  "@agentMissing": {
+    "description": "GCP remote dev agent UI: agentMissing"
+  },
+  "agentPaidKeys": "유료 API 키",
+  "@agentPaidKeys": {
+    "description": "GCP remote dev agent UI: agentPaidKeys"
+  },
+  "agentPaidKeysCount": "{n}건",
+  "@agentPaidKeysCount": {
+    "description": "GCP remote dev agent UI: agentPaidKeysCount",
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "agentQueue": "대기 작업",
+  "@agentQueue": {
+    "description": "GCP remote dev agent UI: agentQueue"
+  },
+  "agentLastCheck": "마지막 점검 {time}",
+  "@agentLastCheck": {
+    "description": "GCP remote dev agent UI: agentLastCheck",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "agentReauthHelp": "재인증: PC에서 gcloud compute ssh luno-dev-vm --zone asia-northeast3-a → sudo -iu agent → bash ~/luno/setup-clis.sh login (CLI 이름)",
+  "@agentReauthHelp": {
+    "description": "GCP remote dev agent UI: agentReauthHelp"
+  },
+  "agentProjectBots": "프로젝트 봇",
+  "@agentProjectBots": {
+    "description": "GCP remote dev agent UI: agentProjectBots"
   }
 }

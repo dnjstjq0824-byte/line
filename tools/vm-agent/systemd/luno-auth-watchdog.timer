@@ -1,0 +1,11 @@
+# 1시간마다(부팅 2분 뒤 첫 점검) CLI 로그인 상태를 확인한다.
+[Unit]
+Description=Hourly LUNO CLI auth check
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=1h
+Persistent=true
+
+[Install]
+WantedBy=timers.target

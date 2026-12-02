@@ -4283,6 +4283,150 @@ abstract class AppLocalizations {
   /// In ko, this message translates to:
   /// **'친구 추가: 상대의 ID를 정확히 입력하세요.'**
   String get searchAddByIdHint;
+
+  /// GCP remote dev agent UI: agentEngineAuto
+  ///
+  /// In ko, this message translates to:
+  /// **'자동(헤르메스)'**
+  String get agentEngineAuto;
+
+  /// GCP remote dev agent UI: agentEngineLabel
+  ///
+  /// In ko, this message translates to:
+  /// **'작업 엔진'**
+  String get agentEngineLabel;
+
+  /// GCP remote dev agent UI: agentMentionHint
+  ///
+  /// In ko, this message translates to:
+  /// **'멘션할 프로젝트'**
+  String get agentMentionHint;
+
+  /// GCP remote dev agent UI: agentStop
+  ///
+  /// In ko, this message translates to:
+  /// **'⏹ 작업 중단'**
+  String get agentStop;
+
+  /// GCP remote dev agent UI: agentDiff
+  ///
+  /// In ko, this message translates to:
+  /// **'📄 변경 파일 보기'**
+  String get agentDiff;
+
+  /// GCP remote dev agent UI: agentSync
+  ///
+  /// In ko, this message translates to:
+  /// **'🔄 Git 동기화'**
+  String get agentSync;
+
+  /// GCP remote dev agent UI: agentActionSent
+  ///
+  /// In ko, this message translates to:
+  /// **'요청을 보냈습니다'**
+  String get agentActionSent;
+
+  /// GCP remote dev agent UI: agentBadgeOk
+  ///
+  /// In ko, this message translates to:
+  /// **'정상 {ok}/{total}'**
+  String agentBadgeOk(String ok, String total);
+
+  /// GCP remote dev agent UI: agentBadgeReauth
+  ///
+  /// In ko, this message translates to:
+  /// **'재인증 필요'**
+  String get agentBadgeReauth;
+
+  /// GCP remote dev agent UI: agentBadgeOffline
+  ///
+  /// In ko, this message translates to:
+  /// **'VM 꺼짐'**
+  String get agentBadgeOffline;
+
+  /// GCP remote dev agent UI: agentStatusTitle
+  ///
+  /// In ko, this message translates to:
+  /// **'원격 개발 서버 상태'**
+  String get agentStatusTitle;
+
+  /// GCP remote dev agent UI: agentMem
+  ///
+  /// In ko, this message translates to:
+  /// **'메모리'**
+  String get agentMem;
+
+  /// GCP remote dev agent UI: agentDisk
+  ///
+  /// In ko, this message translates to:
+  /// **'디스크'**
+  String get agentDisk;
+
+  /// GCP remote dev agent UI: agentLoggedIn
+  ///
+  /// In ko, this message translates to:
+  /// **'로그인됨'**
+  String get agentLoggedIn;
+
+  /// GCP remote dev agent UI: agentUnchecked
+  ///
+  /// In ko, this message translates to:
+  /// **'미확인'**
+  String get agentUnchecked;
+
+  /// GCP remote dev agent UI: agentHermes
+  ///
+  /// In ko, this message translates to:
+  /// **'헤르메스'**
+  String get agentHermes;
+
+  /// GCP remote dev agent UI: agentInstalled
+  ///
+  /// In ko, this message translates to:
+  /// **'설치됨'**
+  String get agentInstalled;
+
+  /// GCP remote dev agent UI: agentMissing
+  ///
+  /// In ko, this message translates to:
+  /// **'없음'**
+  String get agentMissing;
+
+  /// GCP remote dev agent UI: agentPaidKeys
+  ///
+  /// In ko, this message translates to:
+  /// **'유료 API 키'**
+  String get agentPaidKeys;
+
+  /// GCP remote dev agent UI: agentPaidKeysCount
+  ///
+  /// In ko, this message translates to:
+  /// **'{n}건'**
+  String agentPaidKeysCount(String n);
+
+  /// GCP remote dev agent UI: agentQueue
+  ///
+  /// In ko, this message translates to:
+  /// **'대기 작업'**
+  String get agentQueue;
+
+  /// GCP remote dev agent UI: agentLastCheck
+  ///
+  /// In ko, this message translates to:
+  /// **'마지막 점검 {time}'**
+  String agentLastCheck(String time);
+
+  /// GCP remote dev agent UI: agentReauthHelp
+  ///
+  /// In ko, this message translates to:
+  /// **'재인증: PC에서 gcloud compute ssh luno-dev-vm --zone asia-northeast3-a → sudo -iu agent → bash ~/luno/setup-clis.sh login (CLI 이름)'**
+  String get agentReauthHelp;
+
+  /// GCP remote dev agent UI: agentProjectBots
+  ///
+  /// In ko, this message translates to:
+  /// **'프로젝트 봇'**
+  String get agentProjectBots;
 }
 
 class _AppLocalizationsDelegate

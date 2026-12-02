@@ -1,0 +1,3 @@
+# Files that run on the Linux VM (scripts/vm-bootstrap.sh, tools/vm-agent/systemd 등): keep LF even with core.autocrlf=true.
+*.sh text eol=lf
+tools/vm-agent/systemd/* text eol=lf

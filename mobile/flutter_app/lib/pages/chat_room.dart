@@ -1,5 +1,6 @@
 // Route: /chats/:cid — the vessel deck. Messages only; pins, notes,
 // events and polls each have their own sub-route below this one.
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -25,6 +26,9 @@ import '../util/chat_time.dart';
 import '../util/call_groups.dart';
 import '../util/app_l10n.dart';
 import '../widgets/pc_agent_bar.dart';
+import '../state/agent_state.dart';
+import '../widgets/agent_bar.dart';
+import '../widgets/agent_badge.dart';
 import 'friend_profile.dart';
 
 class ChatRoomPage extends StatefulWidget {
@@ -59,8 +63,12 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
   void initState() {
     super.initState();
     _scroll.addListener(_watchScroll);
+    AgentState.instance.addListener(_agentChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final session = SessionScope.of(context, listen: false);
+      AgentState.instance.start(session.api);
+      _agentPoll = Timer.periodic(
+          const Duration(seconds: 30), (_) => AgentState.instance.refresh());
       if (session.selectedId != widget.conversationId) {
         session.openChat(widget.conversationId);
       }
@@ -84,6 +92,13 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
 
   SessionController? _session;
 
+  // Agent status arrives after the room opens: re-pick the composer bar.
+  // The 30 s refresh lives with the room so it ends when the room closes.
+  Timer? _agentPoll;
+  void _agentChanged() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -95,6 +110,8 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
     // Leaving the room: drop the selection (unless another room already
     // took over) so unread counts and read receipts work again.
     _session?.closeChatIfOpen(widget.conversationId);
+    AgentState.instance.removeListener(_agentChanged);
+    _agentPoll?.cancel();
     _scroll.dispose();
     message.dispose();
     super.dispose();
@@ -229,7 +246,15 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
             ],
           ),
         ),
-        PcAgentBar(conversationId: widget.conversationId),
+        // GCP remote dev: project-bot rooms get engine chips + @ popup;
+        // other bot rooms keep the PC runner bar.
+        if (agentRoom(session, widget.conversationId))
+          AgentComposerBar(
+              conversationId: widget.conversationId,
+              memberIds: roomMemberIds(session, widget.conversationId),
+              controller: message)
+        else
+          PcAgentBar(conversationId: widget.conversationId),
         if (session.showStickerPicker) const _StickerDeck(),
         if (session.replyToId.isNotEmpty)
           Container(
@@ -261,7 +286,14 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
           controller: message,
           onSend: () async {
             final text = message.text;
-            if (await session.send(text: text)) message.clear();
+            final agent = AgentState.instance;
+            final meta = agentRoom(session, widget.conversationId)
+                ? <String, dynamic>{
+                    'engine': agent.engineFor(widget.conversationId),
+                    'mentions': agent.takeMentions(widget.conversationId, text),
+                  }
+                : null;
+            if (await session.send(text: text, metadata: meta)) message.clear();
           },
         ),
       ],
@@ -433,6 +465,8 @@ class _DeckHeader extends StatelessWidget {
                             height: LunoType.titleHeight),
                       ),
                     ),
+                    if (agentRoom(session, conversationId))
+                      const AgentStatusBadge(),
                     if (memberCount > 0)
                       Padding(
                         padding: const EdgeInsetsDirectional.only(start: 6),
@@ -1192,6 +1226,11 @@ class _SignalBubble extends StatelessWidget {
                         fontSize: LunoType.bubbleSize,
                         fontWeight: LunoType.bubbleWeight,
                         height: LunoType.bubbleHeight)),
+              if (agentActionsOf(m).isNotEmpty)
+                AgentActionsRow(
+                    conversationId: session.selectedId,
+                    messageId: msgId,
+                    actions: agentActionsOf(m)),
               if (m['kind'] == 'text' && m['unsent'] != true)
                 _LinkPreviewCard(text: '${m['body']}'),
               if (trans != null) ...[
@@ -2470,4 +2509,29 @@ class _Composer extends StatelessWidget {
       ),
     );
   }
+}
+
+/// GCP remote dev: member ids of a room from the chat list summary.
+List<String> roomMemberIds(SessionController session, String conversationId) {
+  for (final c in session.chats) {
+    if (c is Map && c['id'] == conversationId && c['members'] is List) {
+      return [for (final u in c['members'] as List) if (u is Map) '${u['id']}'];
+    }
+  }
+  return const [];
+}
+
+/// True when the room has a project bot and this account sees agent UI.
+bool agentRoom(SessionController session, String conversationId) {
+  final agent = AgentState.instance;
+  return agent.enabled && agent.roomProjects(roomMemberIds(session, conversationId)).isNotEmpty;
+}
+
+/// Inline buttons a project-bot message offers (metadata.agent.actions).
+List<String> agentActionsOf(Map m) {
+  final meta = m['metadata'];
+  if (m['unsent'] == true || meta is! Map || meta['agent'] is! Map) return const [];
+  if (!AgentState.instance.isProjectBot('${m['sender_id']}')) return const [];
+  final actions = (meta['agent'] as Map)['actions'];
+  return actions is List ? [for (final a in actions) '$a'] : const [];
 }
