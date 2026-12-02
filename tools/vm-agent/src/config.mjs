@@ -16,7 +16,6 @@ const DEFAULTS = {
   staleMinutes: 30,
   registryEveryMin: 10,
   timeoutsMin: { task: 40, text: 6, plan: 8, test: 20 },
-  planner: 'claude',
   adapterPort: 8787,
   maxModelSteps: 150,
   contextMessages: 30,
@@ -29,7 +28,14 @@ export function validateConfig(raw) {
   need(/^https:\/\/[^\s]+\/api\/v1$/.test(cfg.baseUrl || '') || /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?\/api\/v1$/.test(cfg.baseUrl || ''),
     'baseUrl must be https://…/api/v1');
   for (const k of ['workspaceRoot', 'registryPath', 'stateDir']) need(isAbsolute(cfg[k]), `${k} must be absolute`);
-  need(['claude', 'gemini', 'codex', 'muse'].includes(cfg.planner), 'planner must be claude|gemini|codex|muse');
+  // engines: the CLIs this VM uses (e.g. ["muse"] when only Muse is subscribed). The rest are
+  // reported as OFF: never run, never counted in the badge, never alerted.
+  const ALL = ['claude', 'gemini', 'codex', 'muse'];
+  cfg.engines = raw.engines === undefined ? ALL : raw.engines;
+  need(Array.isArray(cfg.engines) && cfg.engines.length > 0 && cfg.engines.every((e) => ALL.includes(e))
+    && new Set(cfg.engines).size === cfg.engines.length, 'engines must be a non-empty list of claude|gemini|codex|muse');
+  cfg.planner = raw.planner || (cfg.engines.includes('claude') ? 'claude' : cfg.engines[0]);
+  need(cfg.engines.includes(cfg.planner), 'planner must be one of engines');
   need(Number.isInteger(cfg.adapterPort) && cfg.adapterPort > 1024, 'adapterPort must be > 1024');
   cfg.projectsRoot = join(cfg.workspaceRoot, 'projects');
   cfg.worktreeRoot = join(cfg.workspaceRoot, 'worktrees');

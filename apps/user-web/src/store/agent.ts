@@ -5,7 +5,6 @@ import { computed, ref } from 'vue'
 import { api } from './session'
 
 export type Engine = 'auto' | 'claude' | 'gemini' | 'codex' | 'muse'
-export const ENGINES: Engine[] = ['auto', 'claude', 'gemini', 'codex', 'muse']
 export const CLI_NAMES = ['claude', 'gemini', 'codex', 'muse'] as const
 
 export interface AgentProject { slug: string; bot_id: string; handle: string; display_name: string; status: string; git_repo?: string }
@@ -46,20 +45,26 @@ export const projectByBot = (id: string) => projects.value.find((p) => p.bot_id 
 export const isProjectBot = (id: string) => !!projectByBot(id)
 export const roomProjects = (memberIds: string[]) => projects.value.filter((p) => memberIds.includes(p.bot_id))
 
-// Badge: green "OK n/4", red "re-login" when any CLI failed or paid keys found, grey when the VM is silent.
+// Badge: green "OK n/total", red "re-login" when a CLI in use failed or paid keys were found, grey when
+// the VM is silent. CLIs the VM does not use report OFF: not counted, no row, no engine chip.
 export const agentHealth = computed(() => {
   const h = hosts.value.find((x) => x.online) || hosts.value[0] || null
   const health = h ? h.health : {}
-  const ok = CLI_NAMES.filter((c) => health[c] === 'OAUTH_OK').length
+  const active = CLI_NAMES.filter((c) => health[c] !== 'OFF')
+  const ok = active.filter((c) => health[c] === 'OAUTH_OK').length
   const paid = Number(health.paid_keys ?? -1)
-  const level = !h || !h.online ? 'offline' : ok === 4 && paid === 0 ? 'ok' : 'reauth'
-  return { host: h, health, ok, total: 4, paid, level }
+  const level = !h || !h.online ? 'offline' : active.length > 0 && ok === active.length && paid === 0 ? 'ok' : 'reauth'
+  return { host: h, health, ok, total: active.length, active, paid, level }
 })
+export const activeEngines = computed<Engine[]>(() => ['auto', ...agentHealth.value.active])
 
 // Engine chip per room (remembered in this browser).
 const ENGINE_KEY = 'luno.agent.engine'
 const engines = ref<Record<string, Engine>>(JSON.parse(localStorage.getItem(ENGINE_KEY) || '{}'))
-export const engineFor = (roomId: string): Engine => engines.value[roomId] || 'auto'
+export const engineFor = (roomId: string): Engine => {
+  const e = engines.value[roomId] || 'auto'
+  return activeEngines.value.includes(e) ? e : 'auto'
+}
 export function setEngine(roomId: string, e: Engine): void {
   engines.value = { ...engines.value, [roomId]: e }
   localStorage.setItem(ENGINE_KEY, JSON.stringify(engines.value))

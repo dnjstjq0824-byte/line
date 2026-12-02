@@ -24,7 +24,7 @@ if [ ! -f "$CFG/vm-agent.json" ]; then
 {
   "baseUrl": "https://luno-messenger.dnjstjqppk.workers.dev/api/v1",
   "alertSlug": "luno_dev",
-  "planner": "claude"
+  "engines": ["claude", "gemini", "codex", "muse"]
 }
 EOF
   chown agent:agent "$CFG/vm-agent.json" && chmod 600 "$CFG/vm-agent.json"

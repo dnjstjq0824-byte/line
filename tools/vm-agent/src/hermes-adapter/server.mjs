@@ -19,7 +19,8 @@ export function createAdapter(cfg, { runner = runText } = {}) {
     for await (const chunk of req) { raw += chunk; if (raw.length > MAX_BODY) return send(res, 413, { error: { message: 'request too large' } }); }
     let body;
     try { body = JSON.parse(raw); } catch { return send(res, 400, { error: { message: 'invalid json' } }); }
-    const engine = pickEngine(body.model, cfg.planner);
+    const picked = pickEngine(body.model, cfg.planner);
+    const engine = cfg.engines.includes(picked) ? picked : cfg.planner;
     const release = await locks.acquire(`cli-${engine}`, 'adapter');
     let out;
     try { out = await runner(engine, toPrompt(body.messages), { timeoutMs: cfg.timeoutsMin.plan * 60000 }); } finally { release(); }

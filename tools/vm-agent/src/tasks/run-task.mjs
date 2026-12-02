@@ -32,6 +32,8 @@ export async function runTask(ctx, task) {
         timeoutMs: ctx.cfg.timeoutsMin.plan * 60000, withCli: ctx.withCli });
       if (!plan.ok) return await fail(plan.error);
       engine = plan.engine;
+    } else if (!ctx.cfg.engines.includes(engine)) {
+      return await fail(`이 작업 서버는 ${ENGINE_LABEL[engine]}를 쓰지 않습니다. 자동 또는 ${ctx.cfg.engines.map((e) => ENGINE_LABEL[e]).join('·')} 칩을 고르세요`);
     } else if (!engines.includes(engine)) {
       return await fail(`${ENGINE_LABEL[engine]} 로그인이 필요합니다(상단 상태 배지 → 재인증 안내)`);
     }

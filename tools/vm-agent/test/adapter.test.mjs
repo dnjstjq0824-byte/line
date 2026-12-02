@@ -18,7 +18,7 @@ test('chat completions over loopback, plain and streamed', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'adp-'));
   const calls = [];
   const runner = async (engine, prompt) => { calls.push({ engine, prompt }); return { ok: true, text: `{"engine":"codex","instruction":"go"}` }; };
-  const server = createAdapter({ lockDir: dir, planner: 'claude', timeoutsMin: { plan: 1 } }, { runner });
+  const server = createAdapter({ lockDir: dir, planner: 'claude', engines: ['claude', 'gemini', 'codex', 'muse'], timeoutsMin: { plan: 1 } }, { runner });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const base = `http://127.0.0.1:${server.address().port}/v1`;
   try {

@@ -31,12 +31,13 @@ export function metrics(workspaceRoot) {
   return { cpu, mem_mb: mem, disk };
 }
 
-export function healthNow({ stateDir, workspaceRoot }) {
+export function healthNow({ stateDir, workspaceRoot, engines = CLI_NAMES }) {
   const w = readWatchdog(stateDir);
   const out = { ...metrics(workspaceRoot), hermes: onPath('hermes') ? 'INSTALLED' : 'MISSING' };
-  if (!w) return { ...out, ok: 0, total: 4, paid_keys: -1, claude: 'UNCHECKED', gemini: 'UNCHECKED', codex: 'UNCHECKED', muse: 'UNCHECKED', at: '' };
-  return { ...out, ok: Number(w.ok) || 0, total: 4, paid_keys: Number(w.paid_keys), at: String(w.at || ''),
-    ...Object.fromEntries(CLI_NAMES.map((c) => [c, w[c] === 'OAUTH_OK' ? 'OAUTH_OK' : 'FAIL'])) };
+  const off = (c) => !engines.includes(c);
+  if (!w) return { ...out, ok: 0, total: engines.length, paid_keys: -1, at: '', ...Object.fromEntries(CLI_NAMES.map((c) => [c, off(c) ? 'OFF' : 'UNCHECKED'])) };
+  const st = Object.fromEntries(CLI_NAMES.map((c) => [c, off(c) ? 'OFF' : w[c] === 'OAUTH_OK' ? 'OAUTH_OK' : 'FAIL']));
+  return { ...out, ok: CLI_NAMES.filter((c) => st[c] === 'OAUTH_OK').length, total: engines.length, paid_keys: Number(w.paid_keys), at: String(w.at || ''), ...st };
 }
 
 export const loggedIn = (h) => CLI_NAMES.filter((c) => h[c] === 'OAUTH_OK');

@@ -37,6 +37,7 @@ GCP VM luno-vm-agent ─ router(제어/작업) ─ queue(CLI별 1개 + 프로젝
 | 상황 | 방법 |
 |---|---|
 | 새 프로젝트 추가 | VM `/workspace/projects/<폴더>` 에 클론(또는 `projects.list` 에 한 줄 + `sync-projects.sh clone`). 러너가 10분 안에 레지스트리에 넣고 봇 `@<slug>` 와 1:1방을 만든다. 이름·핸들·테스트 명령은 `/workspace/projects.registry.json` 에서 고친다(`"test": [["npm","test"]]`) |
+| 쓰는 CLI 고르기 | VM `~agent/.config/luno-agent/vm-agent.json` 의 `"engines"`(예: `["muse"]`). 빠진 CLI는 실행·점검·배지·알림·엔진 칩에서 모두 빠진다. 바꾼 뒤 `sudo systemctl restart luno-vm-agent luno-hermes-adapter && sudo systemctl start luno-auth-watchdog` |
 | CLI 세션 만료 | 알림방(`@luno_dev` 1:1방)에 `[재인증 필요] <CLI>` 가 온다 → VM 접속 → `sudo -iu agent` → `bash ~/luno/setup-clis.sh login <cli>` (1분) |
 | 지금 점검 | `sudo systemctl start luno-auth-watchdog` (결과: `~agent/.local/state/luno-vm-agent/health.json`) |
 | 로그 | `sudo tail -f /home/agent/.local/state/luno-vm-agent/agent.log`, `journalctl -u luno-vm-agent -f` |

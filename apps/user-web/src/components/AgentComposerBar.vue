@@ -3,7 +3,7 @@
 // 프로젝트 봇이 있는 방에서만 보인다. 기본은 자동(헤르메스), 방마다 마지막 선택을 기억한다.
 import { computed } from 'vue'
 import { t } from '../store/session'
-import { ENGINES, engineFor, setEngine, roomProjects, pickMention, type Engine } from '../store/agent'
+import { activeEngines, engineFor, setEngine, roomProjects, pickMention, type Engine } from '../store/agent'
 
 const props = defineProps<{ conversationId: string; memberIds: string[]; draft: string; group: boolean }>()
 const emit = defineEmits<{ insert: [text: string] }>()
@@ -35,7 +35,7 @@ function choose(botId: string, handle: string) {
       </button>
     </div>
     <div class="agent-chips" role="radiogroup" :aria-label="t('agentEngineLabel')">
-      <button v-for="e in ENGINES" :key="e" type="button" class="agent-chip" :class="{ on: current === e }" role="radio"
+      <button v-for="e in activeEngines" :key="e" type="button" class="agent-chip" :class="{ on: current === e }" role="radio"
         :aria-checked="current === e" @click="setEngine(conversationId, e)">{{ label(e) }}</button>
     </div>
   </div>

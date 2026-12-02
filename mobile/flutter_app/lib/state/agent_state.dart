@@ -7,7 +7,6 @@ import 'package:flutter/foundation.dart';
 
 import '../api/client.dart';
 
-const agentEngines = ['auto', 'claude', 'gemini', 'codex', 'muse'];
 const agentClis = ['claude', 'gemini', 'codex', 'muse'];
 
 class AgentState extends ChangeNotifier {
@@ -50,7 +49,13 @@ class AgentState extends ChangeNotifier {
   List<Map<String, dynamic>> roomProjects(List<String> memberIds) =>
       projects.where((p) => memberIds.contains(p['bot_id'])).toList();
 
-  String engineFor(String room) => _engine[room] ?? 'auto';
+  /// Chips to show: auto + the CLIs the VM uses (a CLI it does not use reports OFF).
+  List<String> get activeEngines => ['auto', ...health.active];
+
+  String engineFor(String room) {
+    final e = _engine[room] ?? 'auto';
+    return activeEngines.contains(e) ? e : 'auto';
+  }
   void setEngine(String room, String engine) {
     _engine[room] = engine;
     notifyListeners();
@@ -70,18 +75,22 @@ class AgentState extends ChangeNotifier {
     }).toList();
   }
 
-  /// 'ok' | 'reauth' | 'offline' with the health map of the live host.
-  ({String level, int ok, int paid, Map<String, dynamic> health, Map<String, dynamic>? host}) get health {
+  /// 'ok' | 'reauth' | 'offline' with the health map of the live host. CLIs
+  /// reported OFF are not used on the VM: not counted, no row, no chip.
+  ({String level, int ok, int total, List<String> active, int paid, Map<String, dynamic> health, Map<String, dynamic>? host}) get health {
     Map<String, dynamic>? host;
     for (final h in hosts) {
       if (h['online'] == true) host = h;
     }
     host ??= hosts.isNotEmpty ? hosts.first : null;
     final health = host != null && host['health'] is Map ? Map<String, dynamic>.from(host['health'] as Map) : <String, dynamic>{};
-    final ok = agentClis.where((c) => health[c] == 'OAUTH_OK').length;
+    final active = agentClis.where((c) => health[c] != 'OFF').toList();
+    final ok = active.where((c) => health[c] == 'OAUTH_OK').length;
     final paid = (health['paid_keys'] is num) ? (health['paid_keys'] as num).toInt() : -1;
-    final level = host == null || host['online'] != true ? 'offline' : (ok == 4 && paid == 0 ? 'ok' : 'reauth');
-    return (level: level, ok: ok, paid: paid, health: health, host: host);
+    final level = host == null || host['online'] != true
+        ? 'offline'
+        : (active.isNotEmpty && ok == active.length && paid == 0 ? 'ok' : 'reauth');
+    return (level: level, ok: ok, total: active.length, active: active, paid: paid, health: health, host: host);
   }
 
   Future<void> press(String room, String messageId, String action) async {

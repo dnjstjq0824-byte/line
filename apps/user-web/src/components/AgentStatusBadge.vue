@@ -1,9 +1,9 @@
 <script setup lang="ts">
-// 채팅방 상단 신호등 배지(설계서 3-3): 🟢 정상 n/4 / 🔴 재인증 필요 / ⚪ VM 꺼짐.
+// 채팅방 상단 신호등 배지(설계서 3-3): 🟢 정상 n/(쓰는 CLI 수) / 🔴 재인증 필요 / ⚪ VM 꺼짐.
 // 누르면 VM CPU·메모리·디스크, CLI 4개 로그인 상태, 유료 API 키 점검 결과를 보여 준다.
 import { computed, ref } from 'vue'
 import { t } from '../store/session'
-import { agentHealth, CLI_NAMES, refreshAgent } from '../store/agent'
+import { agentHealth, refreshAgent } from '../store/agent'
 import { vDialog } from '../directives/dialog'
 
 const open = ref(false)
@@ -11,7 +11,7 @@ const h = agentHealth
 const NAME: Record<string, string> = { claude: 'Claude', gemini: 'Gemini', codex: 'Codex', muse: 'Muse' }
 const dot = computed(() => (h.value.level === 'ok' ? '🟢' : h.value.level === 'reauth' ? '🔴' : '⚪'))
 const text = computed(() => (h.value.level === 'ok'
-  ? t('agentBadgeOk').replace('{ok}', String(h.value.ok)).replace('{total}', '4')
+  ? t('agentBadgeOk').replace('{ok}', String(h.value.ok)).replace('{total}', String(h.value.total))
   : h.value.level === 'reauth' ? t('agentBadgeReauth') : t('agentBadgeOffline')))
 const cliState = (c: string) => {
   const v = h.value.health[c]
@@ -38,7 +38,7 @@ function toggle() { open.value = !open.value; if (open.value) void refreshAgent(
         <dt>{{ t('agentCpu') }}</dt><dd>{{ h.health.cpu ?? '—' }}%</dd>
         <dt>{{ t('agentMem') }}</dt><dd>{{ h.health.mem_mb ?? '—' }} MB</dd>
         <dt>{{ t('agentDisk') }}</dt><dd>{{ h.health.disk ?? '—' }}</dd>
-        <template v-for="c in CLI_NAMES" :key="c"><dt>{{ NAME[c] }}</dt><dd>{{ cliState(c) }}</dd></template>
+        <template v-for="c in h.active" :key="c"><dt>{{ NAME[c] }}</dt><dd>{{ cliState(c) }}</dd></template>
         <dt>{{ t('agentHermes') }}</dt><dd>{{ h.health.hermes === 'INSTALLED' ? t('agentInstalled') : t('agentMissing') }}</dd>
         <dt>{{ t('agentPaidKeys') }}</dt><dd :class="{ bad: h.paid > 0 }">{{ paid }}</dd>
         <dt>{{ t('agentQueue') }}</dt><dd>{{ h.host ? h.host.queue : 0 }}</dd>

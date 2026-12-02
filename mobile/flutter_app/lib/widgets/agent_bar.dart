@@ -58,7 +58,7 @@ class AgentComposerBar extends StatelessWidget {
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               children: [
-                for (final e in agentEngines)
+                for (final e in agent.activeEngines)
                   Padding(
                     padding: const EdgeInsetsDirectional.only(end: 6),
                     child: ChoiceChip(

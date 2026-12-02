@@ -21,7 +21,7 @@ class AgentStatusBadge extends StatelessWidget {
         final l = context.l10n;
         final h = agent.health;
         final dot = h.level == 'ok' ? '🟢' : h.level == 'reauth' ? '🔴' : '⚪';
-        final text = h.level == 'ok' ? l.agentBadgeOk('${h.ok}', '4') : h.level == 'reauth' ? l.agentBadgeReauth : l.agentBadgeOffline;
+        final text = h.level == 'ok' ? l.agentBadgeOk('${h.ok}', '${h.total}') : h.level == 'reauth' ? l.agentBadgeReauth : l.agentBadgeOffline;
         return TextButton(
           key: const ValueKey('agent-badge'),
           style: TextButton.styleFrom(minimumSize: const Size(0, 32), padding: const EdgeInsets.symmetric(horizontal: 8)),
@@ -60,7 +60,7 @@ class AgentStatusBadge extends StatelessWidget {
                 row('CPU', '${h.health['cpu'] ?? '—'}%'),
                 row(l.agentMem, '${h.health['mem_mb'] ?? '—'} MB'),
                 row(l.agentDisk, '${h.health['disk'] ?? '—'}'),
-                for (final c in agentClis) row(_cliName[c]!, cli(c)),
+                for (final c in h.active) row(_cliName[c]!, cli(c)),
                 row(l.agentHermes, h.health['hermes'] == 'INSTALLED' ? l.agentInstalled : l.agentMissing),
                 row(l.agentPaidKeys, h.paid < 0 ? l.agentUnchecked : l.agentPaidKeysCount('${h.paid}'), bad: h.paid > 0),
                 row(l.agentQueue, '${h.host?['queue'] ?? 0}'),
