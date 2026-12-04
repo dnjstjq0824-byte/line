@@ -73,10 +73,12 @@ test('registry scan adds new folders, archives missing ones, strips credentials 
     await git(w.repo, ['remote', 'set-url', 'origin', 'https://user:ghp_secret@github.com/a/line.git']);
     mkdirSync(join(w.root, 'projects', 'Shop App'));
     const registryPath = join(w.root, 'projects.registry.json');
-    writeFileSync(registryPath, JSON.stringify({ projects: [{ slug: 'gone', dir: 'gone', status: 'idle' }] }));
+    writeFileSync(registryPath, JSON.stringify({ projects: [{ slug: 'gone', dir: 'gone', status: 'idle' },
+      { slug: 'line', dir: 'line', status: 'idle' }, { slug: 'line_auto', dir: 'line', status: 'archived', duplicate_of: 'line' }] }));
     const list = await scanRegistry({ registryPath, projectsRoot: join(w.root, 'projects') });
     const bySlug = Object.fromEntries(list.map((p) => [p.slug, p]));
     assert.equal(bySlug.gone.status, 'archived');
+    assert.equal(bySlug.line_auto.status, 'archived', 'a duplicate stays archived although its folder exists');
     assert.equal(bySlug.line.git_repo, 'https://github.com/a/line.git');
     assert.equal(bySlug.shop_app.display_name, 'Shop App');
   } finally { rmSync(w.root, { recursive: true, force: true }); }

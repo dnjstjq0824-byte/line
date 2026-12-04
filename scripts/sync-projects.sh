@@ -16,9 +16,12 @@ EXCLUDES=(--exclude node_modules --exclude .nuxt --exclude .output --exclude dis
   --exclude .dart_tool --exclude .gradle --exclude .cache --exclude venv --exclude .venv --exclude __pycache__ --exclude target)
 
 register() { # slug name dir main
+  # 클론보다 먼저 부른다: 러너의 폴더 자동 발견이 클론 중인 폴더를 다른 이름(@폴더명)으로 먼저 잡지 않게.
+  # 같은 폴더를 가진 다른 항목(자동 발견된 것)은 archived + duplicate_of 로 돌린다(서버는 봇을 지우지 않는다).
   [ -f "$REG" ] || echo '{ "projects": [] }' > "$REG"
   jq --arg s "$1" --arg n "$2" --arg d "$3" --arg m "$4" \
-    'if any(.projects[]; .slug == $s) then . else .projects += [{slug:$s, display_name:$n, dir:$d, main_branch:$m, status:"idle", test:[]}] end' \
+    '.projects |= map(if (.dir // .slug) == $d and .slug != $s then .status = "archived" | .duplicate_of = $s else . end)
+     | if any(.projects[]; .slug == $s) then . else .projects += [{slug:$s, display_name:$n, dir:$d, main_branch:$m, status:"idle", test:[]}] end' \
     "$REG" > "$REG.tmp" && mv "$REG.tmp" "$REG"
 }
 
@@ -28,9 +31,9 @@ while IFS='|' read -r slug name dir remote main; do
   case "$MODE" in
     clone)
       if [ "$remote" = "-" ]; then echo "- $slug: git 원격 없음 → PC에서 rsync-cmds 로 옮기세요"; register "$slug" "$name" "$dir" "${main:-main}"; continue; fi
+      register "$slug" "$name" "$dir" "${main:-main}"
       if [ -d "$ROOT/$dir/.git" ]; then git -C "$ROOT/$dir" fetch --quiet origin && echo "✓ $slug: 이미 있음(fetch)";
-      else git clone --quiet "$remote" "$ROOT/$dir" && echo "✓ $slug: 클론 완료"; fi
-      register "$slug" "$name" "$dir" "${main:-main}" ;;
+      else git clone --quiet "$remote" "$ROOT/$dir" && echo "✓ $slug: 클론 완료"; fi ;;
     rsync-cmds)
       echo "# $slug ($dir)"
       if [ "$remote" = "-" ]; then

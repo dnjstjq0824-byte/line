@@ -45,7 +45,8 @@ export async function scanRegistry({ registryPath, projectsRoot }) {
   for (const p of reg.projects) {
     const there = dirs.includes(p.dir || p.slug);
     if (!there && p.status !== 'archived') { p.status = 'archived'; changed = true; }
-    if (there && p.status === 'archived') { p.status = 'idle'; changed = true; }
+    // duplicate_of: another slug owns this folder (sync-projects.sh) — it stays archived even though the folder exists.
+    if (there && p.status === 'archived' && !p.duplicate_of) { p.status = 'idle'; changed = true; }
   }
   if (changed) saveRegistry(registryPath, reg);
   const out = [];
