@@ -11,6 +11,7 @@ import '../state/session.dart';
 import '../theme/luno_theme.dart';
 import '../util/chat_time.dart';
 import '../util/channel_slot.dart';
+import '../util/sender_name.dart';
 import '../util/app_l10n.dart';
 import '../state/agent_state.dart';
 
@@ -52,6 +53,24 @@ String previewOfLastMessage(dynamic last, [String locale = 'ko']) {
   }
   final text = '$last';
   return (text.isEmpty || text == 'null') ? s.chatsTypeHint : text;
+}
+
+/// LINE parity: group rows prefix the last sender's name ("Name: preview").
+/// 1:1 rows, own messages, unsent messages, and unresolvable senders show
+/// the preview alone. Names resolve from the room members, like in-room
+/// bubbles (see senderNameOf).
+String listPreviewOf(Map<String, dynamic> c, String locale, String selfId) {
+  final preview = previewOfLastMessage(c['last_message'], locale);
+  final last = c['last_message'];
+  if (c['kind'] != 'group' || last is! Map || last['unsent'] == true) {
+    return preview;
+  }
+  final senderId = '${last['sender_id'] ?? ''}';
+  if (senderId.isEmpty || senderId == selfId) return preview;
+  final members = c['members'];
+  final name = senderNameOf(last, members is List ? members : const []);
+  if (name.isEmpty) return preview;
+  return '$name: $preview';
 }
 
 class ChatsPage extends StatefulWidget {
@@ -400,7 +419,7 @@ class _TalkRow extends StatelessWidget {
                             fontSize: LunoType.listNameSize,
                             height: LunoType.listNameHeight)),
                     const SizedBox(height: 2),
-                    Text(previewOfLastMessage(c['last_message'], session.locale),
+                    Text(listPreviewOf(c, session.locale, session.selfId),
                         maxLines: LunoType.subMaxLines,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(

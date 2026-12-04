@@ -6,6 +6,7 @@ import { ref } from 'vue'
 import type { Chat } from '../../../shared/api'
 import { initialOf } from '../../../shared/avatar_initial'
 import { currentUser, t } from '../store/session'
+import { senderDisplayName } from '../../../shared/sender_name'
 
 // 1:1 rows show the other person's photo; groups show the room photo.
 function rowPhoto(c: Chat): string {
@@ -29,8 +30,14 @@ function previewOf(c: Chat): string {
   const seed = keepSeedText(last, t)
   if (seed) return seed
   const key = KIND_PREVIEW[String(last.kind || '')]
-  if (key) return t(key)
-  return last.body || t('mvNoMessages')
+  const body = key ? t(key) : (last.body || t('mvNoMessages'))
+  // LINE parity: group rows prefix the last sender's name ("Name: preview").
+  // 1:1 rows, own messages, and unresolvable senders show the preview alone.
+  if (c.kind === 'group' && last.sender_id && last.sender_id !== currentUser.value?.id) {
+    const name = senderDisplayName(last, (c as any).members || [])
+    if (name) return `${name}: ${body}`
+  }
+  return body
 }
 function hideBroken(ev: Event) {
   const img = ev.target as HTMLElement | null
