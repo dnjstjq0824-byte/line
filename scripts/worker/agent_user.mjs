@@ -35,8 +35,7 @@ export function createAgentUser(d, lookup) {
     const b = await d.readJson(request);
     const act = String(b.action || '');
     if (!AGENT_ACTIONS.includes(act)) return d.bad('unknown action', 400);
-    await d.hydrateConversation(cid);
-    const conv = d.conversations.get(cid);
+    const conv = await d.loadConversation(cid);
     if (!conv || !conv.members.includes(me.id)) return d.json({ error: 'room not found' }, 404);
     const msg = (d.messages.get(cid) || []).find((x) => x.id === b.message_id);
     const agent = msg && msg.metadata && msg.metadata.agent;

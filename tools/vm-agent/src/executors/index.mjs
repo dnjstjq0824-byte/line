@@ -18,7 +18,7 @@ export function launch(engineName, prompt, opts) {
   assertNoPaidKeys(process.env);
   const scratch = engine.scratch ? engine.scratch(prompt) : null;
   const args = assertArgs(engineName, engine.argv(prompt, { ...opts, scratch }));
-  const env = cleanEnv(process.env, engine.extraEnv());
+  const env = cleanEnv(process.env, engine.extraEnv(), engine.approvedEnv ? engine.approvedEnv() : {});
   const t0 = Date.now();
   const proc = start(engine.file, args, {
     cwd: opts.mode === 'text' && scratch && scratch.empty ? scratch.empty : opts.cwd,

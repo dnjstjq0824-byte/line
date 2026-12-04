@@ -22,6 +22,8 @@ if [ -f "$hcfg" ] && grep -E '^\s*base_url:' "$hcfg" | grep -vqE 'http://(127\.0
   found+=("hermes: base_url is not loopback ($hcfg)"); hits=$((hits+1))
 fi
 echo "유료 API 키 발견: ${hits}건"; for f in "${found[@]:-}"; do [ -n "$f" ] && echo "  - $f"; done
+# PO가 승인한 크레딧 키(gemini-credit.key, *.env 아님): 위반으로 세지 않고 따로 알린다. Gemini 확인에만 넘긴다.
+gemini_key=(); [ -f "$CFG/gemini-credit.key" ] && { gemini_key=("$(head -1 "$CFG/gemini-credit.key")"); echo "승인된 크레딧 키: gemini (GCP 크레딧, $CFG/gemini-credit.key)"; }
 
 # 2) CLI 확인: 유료 키를 지운 환경에서 ping
 run() { timeout 180 env "${UNSET[@]}" "$@" </dev/null 2>&1; }
@@ -40,7 +42,9 @@ check() {
 if ! on claude; then off claude
 elif [ ${#claude_env[@]} -gt 0 ]; then check claude env "${claude_env[0]}" claude -p "Reply with exactly: pong" --output-format text
 else st[claude]=FAIL; echo "claude  FAIL      토큰 파일 없음 ($CFG/claude.env)"; fi
-if on gemini; then check gemini gemini -p "Reply with exactly: pong" --output-format json; else off gemini; fi
+if ! on gemini; then off gemini
+elif [ ${#gemini_key[@]} -gt 0 ]; then check gemini env "${gemini_key[0]}" gemini -p "Reply with exactly: pong" --output-format json --skip-trust
+else check gemini gemini -p "Reply with exactly: pong" --output-format json --skip-trust; fi
 if on codex; then check codex codex exec --skip-git-repo-check "Reply with exactly: pong"; else off codex; fi
 if on muse; then check muse muse exec "Reply with exactly: pong"; else off muse; fi
 rm -rf "$tmp"

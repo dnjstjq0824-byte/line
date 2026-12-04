@@ -3066,6 +3066,12 @@ function agentApi() {
   agentApiInstance = createAgentRoutes({
     db: dbOf, ensureSchema, json, bad, readJson, clip, uid, sha256Hex, rateLimit, persistAudit, userKind,
     usersById, loadUserFromD1, conversations, messages, friendships, hydrateConversation, createDurableConversation,
+    // Messages + the room itself: on a cold isolate conversations.get(cid) is empty, so a member
+    // check without the D1 row refused bots in rooms made elsewhere ("bot is not a member").
+    loadConversation: async (cid) => {
+      await hydrateConversation(cid);
+      return (dbOf() ? await hydrateDurableConversation(cid).catch(() => null) : null) || conversations.get(cid) || null;
+    },
     pushPersistent, notify, notifyEnv, notifyMessagePreview, enqueueBotJob, botAllowListed, botMayAct, botKilled,
     llmEnabled, createBotUser,
     e2eeBlocks: async (conv) => (await e2eeEnforced()) && e2eeRoomTargeted(conv),

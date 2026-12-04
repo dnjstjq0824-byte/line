@@ -52,7 +52,7 @@ async function world() {
   const jobs = (kind) => db.raw.prepare('SELECT bot_id, room_id, kind, payload_json FROM luno_bot_jobs WHERE kind = ? ORDER BY rowid').all(kind)
     .map((r) => ({ bot_id: r.bot_id, room_id: r.room_id, payload: JSON.parse(r.payload_json) }));
   const allJobs = () => db.raw.prepare('SELECT COUNT(*) AS n FROM luno_bot_jobs').get().n;
-  return { db, api, admin, owner, ownerId, other, otherId, host, hostBot, projects, luno, mkt, trv, jobs, allJobs };
+  return { db, isolate, api, admin, owner, ownerId, other, otherId, host, hostBot, projects, luno, mkt, trv, jobs, allJobs };
 }
 
 test('registry: one bot per project, owner linked by friendship and an allowed 1:1 room', async () => {
@@ -169,4 +169,15 @@ test('host token rotation revokes the old token', async () => {
     assert.equal((await w.api('agent/host/claim', 'POST', {}, fresh)).status, 200);
     assert.equal((await w.api('agent/host/claim', 'POST', {}, w.host)).status, 401);
   } finally { w.db.raw.close(); }
+});
+
+test('host post and context work on a cold isolate (room members come from D1)', async () => {
+  const w = await world();
+  const cold = await w.isolate(w.db, { LLM_ENABLED: 'true' });
+  const room = w.luno.rooms[0];
+  const posted = await cold.api('agent/host/post', 'POST', { bot_id: w.luno.bot_id, conversation_id: room, body: '[재인증 필요] gemini' }, w.host);
+  assert.equal(posted.status, 201, 'a 1:1 room made on another isolate still accepts its bot');
+  const ctx = await (await w.isolate(w.db, { LLM_ENABLED: 'true' })).api(`agent/host/rooms/${room}/messages?limit=5`, 'GET', null, w.host);
+  assert.equal(ctx.status, 200);
+  assert.equal((await ctx.json()).messages.at(-1).body, '[재인증 필요] gemini');
 });

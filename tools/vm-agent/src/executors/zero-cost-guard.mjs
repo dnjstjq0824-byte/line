@@ -21,13 +21,28 @@ export function paidKeysIn(env) {
 
 // Child env: the runner's env minus every paid key, plus extras (e.g. the
 // Claude subscription token). A paid key in extras is a hard error.
-export function cleanEnv(base = process.env, extras = {}) {
+// approved: the one metered key the PO approved for this engine (readApprovedKey), added last.
+export function cleanEnv(base = process.env, extras = {}, approved = {}) {
   const leaked = paidKeysIn(extras);
   if (leaked.length) throw new Error(`zero-cost-guard: paid key in extras: ${leaked.join(', ')}`);
   const env = { ...base, ...extras };
   for (const k of PAID_KEYS) delete env[k];
   delete env.NODE_TEST_CONTEXT;
-  return env;
+  return { ...env, ...approved };
+}
+
+// PO-approved metered keys (2026-12-04: Gemini on the GCP credit, because Google ended
+// personal-account login for Gemini CLI). Only these engine/key pairs can ever pass.
+export const APPROVED_KEYS = { gemini: 'GEMINI_API_KEY' };
+
+// The key file holds one KEY=VALUE line; its existence is the opt-in. Anything else in it is refused.
+export function readApprovedKey(engine, file) {
+  const name = APPROVED_KEYS[engine];
+  if (!name || !existsSync(file)) return {};
+  const lines = readFileSync(file, 'utf8').split('\n').map((l) => l.trim()).filter(Boolean);
+  const m = lines.length === 1 && lines[0].match(/^([A-Z_][A-Z0-9_]*)=(\S+)$/);
+  if (!m || m[1] !== name) throw new Error(`zero-cost-guard: ${file} must hold exactly one ${name}=… line`);
+  return { [name]: m[2] };
 }
 
 // The runner refuses to start an engine while its own env holds a paid key

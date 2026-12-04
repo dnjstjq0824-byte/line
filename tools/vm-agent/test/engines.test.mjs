@@ -58,3 +58,25 @@ test('hermes adapter never runs a CLI the VM does not use', async () => {
     assert.deepEqual(calls, ['muse', 'muse', 'muse']);
   } finally { server.close(); rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('approved credit key: only GEMINI_API_KEY for gemini, from its own file, never via extras', async () => {
+  const { cleanEnv, readApprovedKey } = await import('../src/executors/zero-cost-guard.mjs');
+  const dir = mkdtempSync(join(tmpdir(), 'eng-key-'));
+  try {
+    const file = join(dir, 'gemini-credit.key');
+    assert.deepEqual(readApprovedKey('gemini', file), {}, 'no file: no key');
+    writeFileSync(file, 'GEMINI_API_KEY=AIza-test\n');
+    const approved = readApprovedKey('gemini', file);
+    assert.deepEqual(approved, { GEMINI_API_KEY: 'AIza-test' });
+    assert.deepEqual(readApprovedKey('claude', file), {}, 'other engines never get it');
+    const env = cleanEnv({ PATH: '/bin', OPENAI_API_KEY: 'x', GEMINI_API_KEY: 'from-runner' }, {}, approved);
+    assert.equal(env.GEMINI_API_KEY, 'AIza-test');
+    assert.equal(env.OPENAI_API_KEY, undefined);
+    assert.equal(cleanEnv({ GEMINI_API_KEY: 'from-runner' }).GEMINI_API_KEY, undefined);
+    assert.throws(() => cleanEnv({}, { GEMINI_API_KEY: 'x' }), /paid key in extras/);
+    writeFileSync(file, 'OPENAI_API_KEY=sk-x\n');
+    assert.throws(() => readApprovedKey('gemini', file), /exactly one GEMINI_API_KEY/);
+    writeFileSync(file, 'GEMINI_API_KEY=a\nOPENAI_API_KEY=b\n');
+    assert.throws(() => readApprovedKey('gemini', file), /exactly one/);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});

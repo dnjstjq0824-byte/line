@@ -16,8 +16,7 @@ export function createAgentHostPost(d, lookup) {
     const entry = await managed(host, String(b.bot_id || ''));
     if (!entry) return d.json({ error: 'bot not managed by this host' }, 403);
     const cid = String(b.conversation_id || '');
-    await d.hydrateConversation(cid);
-    const conv = d.conversations.get(cid);
+    const conv = await d.loadConversation(cid);
     if (!conv || !conv.members.includes(entry.bot_id)) return d.json({ error: 'bot is not a member of this room' }, 403);
     if (await d.e2eeBlocks(conv)) return d.json({ error: 'this room is end-to-end encrypted', code: 'E2EE_CIPHERTEXT_REQUIRED' }, 400);
     const body = typeof b.body === 'string' ? b.body.trim() : '';
@@ -37,8 +36,7 @@ export function createAgentHostPost(d, lookup) {
 
   // GET agent/host/rooms/:id/messages?limit=30 — recent text for group context.
   async function recent(host, cid, url) {
-    await d.hydrateConversation(cid);
-    const conv = d.conversations.get(cid);
+    const conv = await d.loadConversation(cid);
     const bots = (await lookup.managedBots(host.id)).map((e) => e.bot_id);
     if (!conv || !conv.members.some((id) => bots.includes(id))) return d.json({ error: 'room not found' }, 404);
     const limit = Math.max(1, Math.min(100, Number(url.searchParams.get('limit')) || 30));
