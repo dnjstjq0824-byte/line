@@ -12,7 +12,7 @@ const DEFAULTS = {
   stateDir: join(homedir(), '.local', 'state', 'luno-vm-agent'),
   alertSlug: 'luno_dev',
   pollMs: 5000,
-  idlePollMs: 15000,
+  idlePollMs: 5000, // 15s made the first reply feel slow; one tiny claim request every 5s is fine
   staleMinutes: 30,
   registryEveryMin: 10,
   timeoutsMin: { task: 40, text: 6, plan: 8, test: 20 },

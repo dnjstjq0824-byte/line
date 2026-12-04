@@ -50,6 +50,10 @@ export async function createWorktree({ repo, mainBranch, worktreeRoot, taskId, b
   const path = join(worktreeRoot, taskId);
   if (existsSync(path)) await removeWorktree({ repo, path });
   const base = await baseRef(repo, mainBranch);
+  // The same request twice on one day gives the same name: keep the first branch, suffix the task id.
+  const taken = async (b) => (await git(repo, ['rev-parse', '--verify', '--quiet', `refs/heads/${b}`])).ok
+    || (await git(repo, ['rev-parse', '--verify', '--quiet', `refs/remotes/origin/${b}`])).ok;
+  if (await taken(branch)) branch = `${branch}-${String(taskId).toLowerCase()}`;
   const added = await git(repo, ['worktree', 'add', '-b', branch, path, base]);
   if (!added.ok) throw new Error(`worktree 생성 실패: ${added.err.slice(0, 300)}`);
   linkModules(repo, path);

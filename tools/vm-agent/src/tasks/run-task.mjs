@@ -22,6 +22,8 @@ export async function runTask(ctx, task) {
   try {
     if (!project) return await fail(`프로젝트 ${task.slug} 가 레지스트리에 없습니다`);
     if (ctx.locks.holder(task.slug)) await ctx.say(task, queuedCard(task, '같은 프로젝트의 앞 작업이 끝나면 시작합니다'));
+    // Planning takes ~30s: say so at once instead of leaving the room silent.
+    else if (engine === 'auto') await ctx.say(task, queuedCard(task, '헤르메스가 맡을 엔진을 고르는 중입니다'));
     release = await ctx.locks.acquire(task.slug, task.id, { signal: ctl });
     const blocked = ctx.blocked();
     if (blocked) return await fail(blocked);
@@ -40,6 +42,7 @@ export async function runTask(ctx, task) {
     if (ctl.aborted) return await fail('중단됨');
     branch = branchName({ slug: task.slug, engine, prompt: task.prompt, taskId: task.id });
     const wt = await createWorktree({ repo: project.repoPath, mainBranch: project.main_branch, worktreeRoot: ctx.cfg.worktreeRoot, taskId: task.id, branch });
+    branch = wt.branch;
     ctl.cwd = wt.path;
     ctx.tasks.update(task.id, { state: 'running', engine, branch, wt: wt.path, base: wt.base, via: plan ? plan.via : '' });
     await ctx.say(task, runningCard(task, { engine, via: plan && plan.via, branch }));

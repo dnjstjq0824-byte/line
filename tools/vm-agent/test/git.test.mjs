@@ -94,3 +94,14 @@ test('a no-change task leaves no worktree or local agent branch behind', async (
     assert.ok(!(await git(w.repo, ['worktree', 'list'])).out.includes('T-0009'));
   } finally { rmSync(w.root, { recursive: true, force: true }); }
 });
+
+test('the same request twice on one day gets a second branch instead of failing', async () => {
+  const w = await world();
+  try {
+    const branch = 'agent/line/muse/20261204-readme-luno';
+    const a = await createWorktree({ repo: w.repo, mainBranch: 'main', worktreeRoot: w.wtRoot, taskId: 'T-0002', branch });
+    const b = await createWorktree({ repo: w.repo, mainBranch: 'main', worktreeRoot: w.wtRoot, taskId: 'T-0003', branch });
+    assert.equal(a.branch, branch);
+    assert.equal(b.branch, `${branch}-t-0003`);
+  } finally { rmSync(w.root, { recursive: true, force: true }); }
+});
