@@ -2,9 +2,9 @@
 // events and polls each have their own sub-route below this one.
 import 'dart:async';
 import 'dart:math' as math;
-import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -339,6 +339,19 @@ void _messageActions(BuildContext context, Map m, bool mine, String msgId) {
                 ),
               ),
               const Divider(height: 1),
+              if (m['kind'] == 'text' && '${m['body'] ?? ''}'.isNotEmpty)
+                ListTile(
+                  leading: const Icon(Icons.copy_outlined),
+                  title: Text(l.gsLinkCopy),
+                  onTap: () => run(() async {
+                    await Clipboard.setData(
+                        ClipboardData(text: '${m['body']}'));
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text(l.gsLinkCopied)));
+                    }
+                  }),
+                ),
               ListTile(
                 leading: const Icon(Icons.reply),
                 title: Text(l.roomReplyWord),
@@ -2361,32 +2374,69 @@ Future<void> _captureWithInAppCamera(BuildContext context) async {
   await session.sendPickedImage(pic, effect: effect);
 }
 
-void _pickImageSource(BuildContext context) {
-  showModalBottomSheet(
+/// "+" in the composer: one bottom sheet with every attachment (LINE-style
+/// grid), instead of a small desktop popup menu.
+void _attachSheet(BuildContext context) {
+  final session = SessionScope.of(context, listen: false);
+  final l = context.l10n;
+  final dark = Theme.of(context).brightness == Brightness.dark;
+  showModalBottomSheet<void>(
     context: context,
-    builder: (sheet) => SafeArea(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          ListTile(
-            leading: const Icon(Icons.photo_library_outlined),
-            title: Text(context.l10n.roomPickGallery),
-            onTap: () {
-              Navigator.of(sheet).pop();
-              _sendImageWithEffect(context, ImageSource.gallery);
-            },
+    showDragHandle: true,
+    builder: (sheet) {
+      Widget tile(IconData icon, String label, Color tint, VoidCallback go) {
+        return InkWell(
+          borderRadius: BorderRadius.circular(HarborRadius.sheet),
+          onTap: () {
+            Navigator.of(sheet).pop();
+            go();
+          },
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                CircleAvatar(
+                  radius: 26,
+                  backgroundColor: tint.withValues(alpha: dark ? 0.24 : 0.12),
+                  child: Icon(icon, color: tint),
+                ),
+                const SizedBox(height: 6),
+                Text(label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(sheet).textTheme.bodySmall),
+              ],
+            ),
           ),
-          ListTile(
-            leading: const Icon(Icons.camera_alt_outlined),
-            title: Text(context.l10n.roomTakePhoto),
-            onTap: () {
-              Navigator.of(sheet).pop();
-              _captureWithInAppCamera(context);
-            },
+        );
+      }
+
+      return SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+          child: GridView.count(
+            crossAxisCount: 4,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            children: [
+              tile(Icons.photo_library_outlined, l.roomPickGallery,
+                  HarborLight.harbor,
+                  () => _sendImageWithEffect(context, ImageSource.gallery)),
+              tile(Icons.camera_alt_outlined, l.roomTakePhoto,
+                  HarborLight.info, () => _captureWithInAppCamera(context)),
+              tile(Icons.attach_file, l.fileWord, HarborLight.warning, () {
+                if (!session.busy) session.sendFile();
+              }),
+              tile(Icons.place_outlined, l.mvLocationShare, HarborLight.danger,
+                  () => _shareLocationDialog(context)),
+              tile(Icons.person_outline, l.mvShareContact, HarborLight.tide,
+                  () => _shareContactSheet(context)),
+            ],
           ),
-        ],
-      ),
-    ),
+        ),
+      );
+    },
   );
 }
 
@@ -2402,9 +2452,15 @@ class _Composer extends StatelessWidget {
     final kind = DeviceScope.of(context);
     final dense = kind == DeviceKind.compactApp;
     final accent = dark ? HarborDark.harbor : HarborLight.harbor;
+    final onAccent = dark ? HarborDark.onHarbor : HarborLight.onHarbor;
     final idle = dark ? HarborDark.drift : HarborLight.drift;
-    // Two tools on the left, the text box takes the rest, one action on the
-    // right: mic while empty, send once there is text (LINE-style).
+    final pill = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(HarborRadius.sheet),
+      borderSide: BorderSide.none,
+    );
+    // LINE-style: "+", camera and photo on the left; the camera/photo pair
+    // folds away while typing so the text gets the room. Enter is a new line
+    // (multi-line chat); the round green button sends. Mic while empty.
     return Container(
       decoration: BoxDecoration(
         color: dark ? HarborDark.surface : Colors.white,
@@ -2413,98 +2469,110 @@ class _Composer extends StatelessWidget {
               color: dark ? HarborDark.channel : HarborLight.channel),
         ),
       ),
-      padding: EdgeInsets.symmetric(horizontal: 4, vertical: dense ? 4 : 6),
+      padding: EdgeInsets.fromLTRB(2, dense ? 4 : 6, 6, dense ? 4 : 6),
       child: SafeArea(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            PopupMenuButton<String>(
-              tooltip: context.l10n.mvMoreActions,
-              icon: Icon(Icons.add, color: idle),
-              onSelected: (v) {
-                if (v == 'file') {
-                  if (!session.busy) session.sendFile();
-                } else if (v == 'location') {
-                  _shareLocationDialog(context);
-                } else if (v == 'contact') {
-                  _shareContactSheet(context);
-                }
-              },
-              itemBuilder: (_) => [
-                PopupMenuItem(
-                    value: 'file',
-                    child: _MenuRow(Icons.attach_file, context.l10n.fileWord)),
-                PopupMenuItem(
-                    value: 'location',
-                    child: _MenuRow(
-                        Icons.place_outlined, context.l10n.mvLocationShare)),
-                PopupMenuItem(
-                    value: 'contact',
-                    child: _MenuRow(
-                        Icons.person_outline, context.l10n.mvShareContact)),
-              ],
-            ),
-            IconButton(
-              tooltip: context.l10n.camPhoto,
-              icon: Icon(Icons.photo_outlined, color: idle),
-              onPressed: () => _pickImageSource(context),
-            ),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: TextField(
-                  controller: controller,
-                  style: const TextStyle(fontSize: LunoType.inputSize),
-                  minLines: 1,
-                  maxLines: dense ? 3 : 5,
-                  textInputAction: TextInputAction.send,
-                  decoration: InputDecoration(
-                    hintText: context.l10n.roomComposerHint,
-                    hintMaxLines: 1,
-                    isDense: true,
-                    filled: true,
-                    fillColor:
-                        dark ? HarborDark.chart : HarborLight.chart,
-                    contentPadding: const EdgeInsets.fromLTRB(14, 10, 4, 10),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(HarborRadius.sheet),
-                      borderSide: BorderSide.none,
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(HarborRadius.sheet),
-                      borderSide: BorderSide.none,
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(HarborRadius.sheet),
-                      borderSide: BorderSide(color: accent),
-                    ),
-                    suffixIcon: IconButton(
-                      tooltip: context.l10n.mvSticker,
-                      icon: Icon(Icons.sentiment_satisfied_alt_outlined,
-                          color: idle),
-                      onPressed: () => SessionScope.of(context, listen: false)
-                          .toggleStickerPicker(),
+        top: false,
+        child: ValueListenableBuilder<TextEditingValue>(
+          valueListenable: controller,
+          builder: (context, value, _) {
+            final typing = value.text.trim().isNotEmpty;
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                IconButton(
+                  tooltip: context.l10n.mvMoreActions,
+                  icon: Icon(Icons.add, color: idle),
+                  onPressed: () => _attachSheet(context),
+                ),
+                AnimatedSize(
+                  duration: const Duration(milliseconds: 160),
+                  curve: Curves.easeOut,
+                  alignment: Alignment.centerLeft,
+                  child: typing
+                      ? const SizedBox.shrink()
+                      : Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IconButton(
+                              tooltip: context.l10n.roomTakePhoto,
+                              icon: Icon(Icons.camera_alt_outlined, color: idle),
+                              onPressed: () => _captureWithInAppCamera(context),
+                            ),
+                            IconButton(
+                              tooltip: context.l10n.roomPickGallery,
+                              icon: Icon(Icons.photo_outlined, color: idle),
+                              onPressed: () => _sendImageWithEffect(
+                                  context, ImageSource.gallery),
+                            ),
+                          ],
+                        ),
+                ),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: TextField(
+                      controller: controller,
+                      style: const TextStyle(fontSize: LunoType.inputSize),
+                      minLines: 1,
+                      maxLines: dense ? 4 : 6,
+                      keyboardType: TextInputType.multiline,
+                      textInputAction: TextInputAction.newline,
+                      textCapitalization: TextCapitalization.sentences,
+                      decoration: InputDecoration(
+                        hintText: context.l10n.roomComposerHint,
+                        hintMaxLines: 1,
+                        isDense: true,
+                        filled: true,
+                        fillColor: dark ? HarborDark.chart : HarborLight.chart,
+                        contentPadding:
+                            const EdgeInsets.fromLTRB(14, 10, 4, 10),
+                        border: pill,
+                        enabledBorder: pill,
+                        focusedBorder: pill,
+                        suffixIcon: IconButton(
+                          tooltip: context.l10n.mvSticker,
+                          icon: Icon(Icons.sentiment_satisfied_alt_outlined,
+                              color: idle),
+                          onPressed: () =>
+                              SessionScope.of(context, listen: false)
+                                  .toggleStickerPicker(),
+                        ),
+                      ),
                     ),
                   ),
-                  onSubmitted: (_) => onSend(),
                 ),
-              ),
-            ),
-            ValueListenableBuilder<TextEditingValue>(
-              valueListenable: controller,
-              builder: (context, value, _) => value.text.trim().isEmpty
-                  ? IconButton(
-                      tooltip: context.l10n.voiceMsgWord,
-                      icon: Icon(Icons.mic_none, color: idle),
-                      onPressed: () => _recordVoice(context),
-                    )
-                  : IconButton(
-                      tooltip: context.l10n.sendBtn,
-                      onPressed: session.busy ? null : onSend,
-                      icon: Icon(Icons.send_rounded, color: accent),
-                    ),
-            ),
-          ],
+                const SizedBox(width: 4),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: typing
+                      ? Tooltip(
+                          message: context.l10n.sendBtn,
+                          child: Material(
+                            color: session.busy
+                                ? accent.withValues(alpha: 0.5)
+                                : accent,
+                            shape: const CircleBorder(),
+                            child: InkWell(
+                              customBorder: const CircleBorder(),
+                              onTap: session.busy ? null : onSend,
+                              child: SizedBox(
+                                width: 38,
+                                height: 38,
+                                child: Icon(Icons.send_rounded,
+                                    size: 20, color: onAccent),
+                              ),
+                            ),
+                          ),
+                        )
+                      : IconButton(
+                          tooltip: context.l10n.voiceMsgWord,
+                          icon: Icon(Icons.mic_none, color: idle),
+                          onPressed: () => _recordVoice(context),
+                        ),
+                ),
+              ],
+            );
+          },
         ),
       ),
     );
