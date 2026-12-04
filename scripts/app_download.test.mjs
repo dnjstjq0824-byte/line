@@ -7,7 +7,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 const BASE = 'https://localhost';
-const TAG = 'v2.0.0-build29';
+const TAG = 'v2.0.0-build30';
 const GH = `https://github.com/dnjstjq0824-byte/line/releases/download/${TAG}`;
 
 let isoCounter = 9600;
@@ -47,16 +47,16 @@ test('GET /download streams the recommended APK with attachment headers', async 
 test('HEAD /download answers with the size and no body; Range passes through', async () => {
   const { api } = await isolate();
   await withUpstream(async (target, init) => {
-    if (init.method === 'HEAD') return new Response(null, { status: 200, headers: { 'content-length': '44614767' } });
-    return new Response(new Uint8Array(4), { status: 206, headers: { 'content-length': '4', 'content-range': 'bytes 0-3/44614767' } });
+    if (init.method === 'HEAD') return new Response(null, { status: 200, headers: { 'content-length': '44680395' } });
+    return new Response(new Uint8Array(4), { status: 206, headers: { 'content-length': '4', 'content-range': 'bytes 0-3/44680395' } });
   }, async (calls) => {
     const head = await api('/download', { method: 'HEAD' });
     assert.equal(head.status, 200);
-    assert.equal(head.headers.get('content-length'), '44614767');
+    assert.equal(head.headers.get('content-length'), '44680395');
     assert.equal((await head.arrayBuffer()).byteLength, 0);
     const part = await api('/download', { headers: { Range: 'bytes=0-3' } });
     assert.equal(part.status, 206);
-    assert.equal(part.headers.get('content-range'), 'bytes 0-3/44614767');
+    assert.equal(part.headers.get('content-range'), 'bytes 0-3/44680395');
     assert.equal(calls.at(-1).init.headers.Range, 'bytes=0-3');
     assert.equal((await api('/download', { method: 'POST' })).status, 405);
   });
@@ -140,30 +140,30 @@ test('GET /app, /mobile and /apk redirect to the static download page', async ()
   }
 });
 
-test('GET /api/v1/app/latest reports the per-ABI Build 29 assets', async () => {
+test('GET /api/v1/app/latest reports the per-ABI Build 30 assets', async () => {
   const { api } = await isolate();
   const res = await api('/api/v1/app/latest');
   assert.equal(res.status, 200);
   const body = await res.json();
   assert.equal(body.platform, 'android');
   assert.equal(body.version, '2.0.0');
-  assert.equal(body.build, 29);
+  assert.equal(body.build, 30);
   assert.equal(body.package, 'com.lunotalk.messenger');
   assert.equal(body.assets.length, 3);
   const byAbi = Object.fromEntries(body.assets.map((a) => [a.abi, a]));
   assert.deepEqual(byAbi['arm64-v8a'], {
     abi: 'arm64-v8a', label: 'arm64', recommended: true, file: 'luno-messenger-arm64.apk',
-    size_bytes: 44614767, sha256: '72970CE96BE51EEA2A137FC10BC043462D2A63DEACF36449F24C87CA2643F8E2',
+    size_bytes: 44680395, sha256: '6BBBC7DC7B9B3566F9A11F5EE8EE8615CACC88679344C7A423997C670B1D55D1',
     url: `${GH}/luno-messenger-arm64.apk`,
   });
   assert.deepEqual(byAbi['armeabi-v7a'], {
     abi: 'armeabi-v7a', label: 'arm32', file: 'luno-messenger-arm32.apk',
-    size_bytes: 35634911, sha256: '3DA4E116C421E81AA63187EC94BBC5A872664A8261558C18220E19D799A732C6',
+    size_bytes: 35684159, sha256: '3D9EB2100154E2FB3924A9C2C8C9B6C2F57B344383DBEB1CFCD4CAB098CBE8F3',
     url: `${GH}/luno-messenger-arm32.apk`,
   });
   assert.deepEqual(byAbi['x86_64'], {
     abi: 'x86_64', label: 'x86_64', file: 'luno-messenger-x86_64.apk',
-    size_bytes: 51070055, sha256: '99682B0EBEFBBFD8C3A38D34FB49D252209E05B14EC95C98EA20C1D85B0A4254',
+    size_bytes: 51135683, sha256: '9C9ECB4841A86D1690C816305B7BC38C23CCCF6EC07157DD8F49ADC7B306C807',
     url: `${GH}/luno-messenger-x86_64.apk`,
   });
 });
