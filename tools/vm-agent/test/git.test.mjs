@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { git, branchName, createWorktree, removeWorktree } from '../src/git/worktree.mjs';
+import { git, branchName, createWorktree, removeWorktree, discardWorktree } from '../src/git/worktree.mjs';
 import { commitAndPush } from '../src/git/commit-push.mjs';
 import { syncTaskBranch } from '../src/git/sync.mjs';
 import { scanRegistry, slugFromDir } from '../src/registry/scan.mjs';
@@ -81,5 +81,16 @@ test('registry scan adds new folders, archives missing ones, strips credentials 
     assert.equal(bySlug.line_auto.status, 'archived', 'a duplicate stays archived although its folder exists');
     assert.equal(bySlug.line.git_repo, 'https://github.com/a/line.git');
     assert.equal(bySlug.shop_app.display_name, 'Shop App');
+  } finally { rmSync(w.root, { recursive: true, force: true }); }
+});
+
+test('a no-change task leaves no worktree or local agent branch behind', async () => {
+  const w = await world();
+  try {
+    const branch = 'agent/line/muse/20261204-t-0009';
+    const wt = await createWorktree({ repo: w.repo, mainBranch: 'main', worktreeRoot: w.wtRoot, taskId: 'T-0009', branch });
+    await discardWorktree({ repo: w.repo, path: wt.path, branch });
+    assert.equal((await git(w.repo, ['branch', '--list', branch])).out, '');
+    assert.ok(!(await git(w.repo, ['worktree', 'list'])).out.includes('T-0009'));
   } finally { rmSync(w.root, { recursive: true, force: true }); }
 });

@@ -1,6 +1,6 @@
 // 작업 1건: 프로젝트 잠금 → (auto면 헤르메스 계획) → worktree → CLI 실행 → 테스트(실패 시 1회 수정)
 // → 금지 경로·비밀값 검사 → 커밋 → agent/… 푸시·PR → 완료 말풍선([변경 파일 보기][Git 동기화]).
-import { branchName, createWorktree, git } from '../git/worktree.mjs';
+import { branchName, createWorktree, discardWorktree, git } from '../git/worktree.mjs';
 import { commitAndPush } from '../git/commit-push.mjs';
 import { planTask } from '../hermes/plan.mjs';
 import { taskPrompt } from './prompt.mjs';
@@ -59,7 +59,9 @@ export async function runTask(ctx, task) {
     if (c.changed && !c.ok) return await fail('안전 검사에 걸려 푸시하지 않았습니다', { violations: c.violations });
     const result = { engine, ms: Date.now() - t0, text: exec.text, branch, changed: c.changed, commit: c.commit || '', files: c.files || [],
       pushed: !!c.pushed, prUrl: c.prUrl || '', note: c.note || '', tests: tests.summary ? (tests.ok ? tests.summary : `⚠️ ${tests.summary}`) : '' };
-    ctx.tasks.update(task.id, { state: 'done', commit: result.commit, files: result.files, prUrl: result.prUrl, pushed: result.pushed, finishedAt: new Date().toISOString() });
+    if (!c.changed) await discardWorktree({ repo: project.repoPath, path: wt.path, branch }).catch(() => {});
+    ctx.tasks.update(task.id, { state: 'done', commit: result.commit, files: result.files, prUrl: result.prUrl, pushed: result.pushed,
+      ...(c.changed ? {} : { wt: '' }), finishedAt: new Date().toISOString() });
     await ctx.say(task, doneCard(task, result));
   } catch (err) {
     await fail(String((err && err.message) || err));

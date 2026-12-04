@@ -65,3 +65,10 @@ export async function removeWorktree({ repo, path }) {
   if (!res.ok && existsSync(path)) rmSync(path, { recursive: true, force: true });
   await git(repo, ['worktree', 'prune']);
 }
+
+// A task that changed nothing has no diff or sync to offer: drop its checkout and local branch
+// so worktrees do not pile up on the VM disk (one full checkout per chat message otherwise).
+export async function discardWorktree({ repo, path, branch }) {
+  await removeWorktree({ repo, path });
+  if (branch && branch.startsWith('agent/')) await git(repo, ['branch', '-D', branch]);
+}
