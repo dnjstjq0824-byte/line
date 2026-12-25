@@ -8,18 +8,18 @@ let serial = 0;
 
 async function isolate(db, extraEnv = {}) {
   const mod = await import(`./cf_worker.js?lcli=${++serial}`);
-  const env = { DB: db, DURABLE_CONVERSATIONS: 'true', ...extraEnv };
-  const rawFetch = (path, method = 'GET', body = null, headers = {}) =>
+  const env = { DB: db, DURABLE_CONVERSATIONS: 'true', STANDALONE_HOSTS: 'api.lunotalk.com', ...extraEnv };
+  const rawFetch = (path, method = 'GET', body = null, headers = {}, base = 'https://localhost/api/v1/') =>
     mod.default.fetch(
-      new Request(`https://localhost/api/v1/${path}`, {
+      new Request(`${base}${path}`, {
         method,
         headers: { 'Content-Type': 'application/json', ...headers },
         body: body === null ? undefined : JSON.stringify(body),
       }),
       env
     );
-  const api = (path, method = 'GET', body = null, token = null) =>
-    rawFetch(path, method, body, token ? { Authorization: `Bearer ${token}` } : {});
+  const api = (path, method = 'GET', body = null, token = null, base = 'https://localhost/api/v1/') =>
+    rawFetch(path, method, body, token ? { Authorization: `Bearer ${token}` } : {}, base);
   return { api, rawFetch };
 }
 
@@ -205,6 +205,65 @@ test('lunotalk-cli: room webhooks validate HTTPS, deliver HMAC-signed events, sk
     assert.equal(deliveries.length, 2);
   } finally {
     globalThis.fetch = realFetch;
+    db.raw.close();
+  }
+});
+
+test('lunotalk-cli: bare /rooms endpoints, sender_name on cold isolate, read-only keys, rate limit, and zero plaintext logs', async () => {
+  const db = makeD1();
+  try {
+    const plain = await isolate(db);
+    const u1Id = await signup(plain.api, 'u1-agent@luno-test.local');
+    const u2Id = await signup(plain.api, 'u2-agent@luno-test.local');
+    const u1Tok = await login(plain.api, 'u1-agent@luno-test.local');
+    const u2Tok = await login(plain.api, 'u2-agent@luno-test.local');
+
+    const room = await (await plain.api('conversations', 'POST', { kind: 'group', title: 'BareRoom', member_ids: [u2Id] }, u1Tok)).json();
+    const msg1 = await (await plain.api(`rooms/${room.id}/messages`, 'POST', { text: 'hello bare' }, u2Tok)).json();
+
+    // Read-only key: can read, cannot post
+    const roRes = await (await plain.api('agent/keys', 'POST', { label: 'ro-muse', rooms: ['*'], ops: ['read'] }, u1Tok)).json();
+    const rwRes = await (await plain.api('agent/keys', 'POST', { label: 'rw-muse', rooms: ['*'], ops: ['read', 'post'] }, u1Tok)).json();
+    assert.equal((await plain.api(`rooms/${room.id}/messages`, 'POST', { text: 'blocked' }, roRes.token, 'https://api.lunotalk.com/')).status, 403);
+
+    // Cold isolate: bare https://api.lunotalk.com/rooms & /rooms/:id/messages?since=... include all 6 required fields with non-empty sender_name
+    const cold = await isolate(db, { AGENT_KEY_RATE_LIMIT: '12' });
+    const listBare = await cold.api('rooms', 'GET', null, roRes.token, 'https://api.lunotalk.com/');
+    assert.equal(listBare.status, 200);
+    assert.ok((await listBare.json()).rooms.map((r) => r.id).includes(room.id));
+
+    const sentBare = await cold.api(`rooms/${room.id}/messages`, 'POST', { text: 'reply from rw' }, rwRes.token, 'https://localhost/');
+    assert.equal(sentBare.status, 201);
+
+    const freshIsolate = await isolate(db);
+    const msgRes = await freshIsolate.api(`rooms/${room.id}/messages?since=${msg1.id}`, 'GET', null, roRes.token, 'https://api.lunotalk.com/');
+    assert.equal(msgRes.status, 200);
+    const msgs = (await msgRes.json()).messages;
+    assert.equal(msgs.length, 1);
+    const m = msgs[0];
+    assert.ok(m.id);
+    assert.equal(m.room_id, room.id);
+    assert.equal(m.sender_id, u1Id);
+    assert.equal(m.sender_name, 'u1-agent');
+    assert.equal(m.text, 'reply from rw');
+    assert.ok(m.created_at);
+
+    // Per-key rate limit enforces 429 cleanly
+    for (let i = 0; i < 12; i++) {
+      const r = await cold.api('rooms', 'GET', null, rwRes.token, 'https://api.lunotalk.com/');
+      if (i === 11) {
+        assert.equal(r.status, 429);
+        assert.equal((await r.json()).code, 'RATE_LIMITED');
+      }
+    }
+
+    // Security: raw API keys never appear in audit logs or key table rows
+    const audits = db.raw.prepare('SELECT detail, target FROM luno_audit').all();
+    const keyRows = db.raw.prepare('SELECT id, token_hash FROM luno_agent_keys').all();
+    const dump = JSON.stringify({ audits, keyRows });
+    assert.ok(!dump.includes(roRes.token));
+    assert.ok(!dump.includes(rwRes.token));
+  } finally {
     db.raw.close();
   }
 });

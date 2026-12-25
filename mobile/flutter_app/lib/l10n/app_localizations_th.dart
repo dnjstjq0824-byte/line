@@ -2319,4 +2319,48 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get agentProjectBots => 'บอตโปรเจกต์';
+
+  @override
+  String get agentKeyTitle => 'คีย์ API เอเจนต์';
+
+  @override
+  String get agentKeySubtitle =>
+      'สร้างและจัดการคีย์สำหรับ Muse / เอเจนต์ภายนอก';
+
+  @override
+  String get agentKeyLabelHint => 'ชื่อคีย์ (เช่น Muse)';
+
+  @override
+  String get agentKeyReadOnly => 'อ่านอย่างเดียว';
+
+  @override
+  String get agentKeyReadWrite => 'อ่าน + ส่ง';
+
+  @override
+  String get agentKeyIssueBtn => 'สร้างคีย์ API';
+
+  @override
+  String get agentKeyOnceWarn =>
+      'แสดงครั้งเดียวเพื่อความปลอดภัย กรุณาคัดลอกตอนนี้';
+
+  @override
+  String get agentKeyCopyBtn => 'คัดลอก';
+
+  @override
+  String get agentKeyCopiedNote => 'คัดลอกคีย์แล้ว';
+
+  @override
+  String get agentKeyActiveLabel => 'ใช้งานได้';
+
+  @override
+  String get agentKeyRevokedLabel => 'เพิกถอนแล้ว';
+
+  @override
+  String get agentKeyRevokeBtn => 'เพิกถอน';
+
+  @override
+  String get agentKeyEmptyLabel => 'ยังไม่มีคีย์ API';
+
+  @override
+  String get agentKeyCloseBtn => 'ปิด';
 }

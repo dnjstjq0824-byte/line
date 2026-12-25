@@ -4,6 +4,7 @@
 // setting, or opens a working dialog. Rows without a backend (account move,
 // chat backup, shop, watch) are omitted rather than faked.
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:permission_handler/permission_handler.dart';
 
@@ -235,6 +236,18 @@ class SettingsPage extends StatelessWidget {
                   chevron: true,
                   onTap: () => _qrDialog(context),
                 ),
+                const _RowDivider(),
+                _ActionRow(
+                  rowKey: const ValueKey('agent-api-keys-row'),
+                  icon: Icons.vpn_key_outlined,
+                  title: context.l10n.agentKeyTitle,
+                  subtitle: context.l10n.agentKeySubtitle,
+                  ink: ink,
+                  sub: sub,
+                  dark: dark,
+                  chevron: true,
+                  onTap: () => _agentKeysDialog(context),
+                ),
               ],
             ),
             _Section(
@@ -404,6 +417,7 @@ class _RowDivider extends StatelessWidget {
 }
 
 class _ActionRow extends StatelessWidget {
+  final Key? rowKey;
   final IconData icon;
   final String title;
   final String? subtitle;
@@ -415,6 +429,7 @@ class _ActionRow extends StatelessWidget {
   final Widget? trailing;
   final VoidCallback? onTap;
   const _ActionRow({
+    this.rowKey,
     required this.icon,
     required this.title,
     required this.ink,
@@ -432,6 +447,7 @@ class _ActionRow extends StatelessWidget {
     final dangerColor = dark ? HarborDark.danger : HarborLight.danger;
     final titleColor = danger ? dangerColor : ink;
     return InkWell(
+      key: rowKey,
       onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 12),
@@ -524,6 +540,167 @@ class _ToggleRow extends StatelessWidget {
       ),
     );
   }
+}
+
+Future<void> _agentKeysDialog(BuildContext context) async {
+  final session = SessionScope.of(context, listen: false);
+  final l10n = context.l10n;
+  final labelCtrl = TextEditingController();
+  bool allowPost = true;
+  bool busy = false;
+  String? revealedToken;
+  String? statusNote;
+  bool loaded = false;
+
+  await showDialog<void>(
+    context: context,
+    builder: (dialog) => StatefulBuilder(
+      builder: (ctx, setState) {
+        if (!loaded) {
+          loaded = true;
+          session.loadAgentKeys().then((_) {
+            if (ctx.mounted) setState(() {});
+          });
+        }
+        return AlertDialog(
+          title: Text(l10n.agentKeyTitle),
+          content: SizedBox(
+            width: 360,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  TextField(
+                    key: const ValueKey('agent-key-label-input'),
+                    controller: labelCtrl,
+                    decoration: InputDecoration(labelText: l10n.agentKeyLabelHint, isDense: true),
+                  ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      ChoiceChip(
+                        key: const ValueKey('agent-key-scope-read'),
+                        label: Text(l10n.agentKeyReadOnly),
+                        selected: !allowPost,
+                        onSelected: busy ? null : (_) => setState(() => allowPost = false),
+                      ),
+                      ChoiceChip(
+                        key: const ValueKey('agent-key-scope-write'),
+                        label: Text(l10n.agentKeyReadWrite),
+                        selected: allowPost,
+                        onSelected: busy ? null : (_) => setState(() => allowPost = true),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  FilledButton(
+                    key: const ValueKey('agent-key-issue-btn'),
+                    onPressed: busy
+                        ? null
+                        : () async {
+                            setState(() {
+                              busy = true;
+                              statusNote = null;
+                            });
+                            final tok = await session.issueAgentKey(
+                              label: labelCtrl.text,
+                              allowPost: allowPost,
+                            );
+                            if (!ctx.mounted) return;
+                            setState(() {
+                              busy = false;
+                              revealedToken = tok;
+                              if (tok != null && tok.isNotEmpty) {
+                                labelCtrl.clear();
+                              }
+                            });
+                          },
+                    child: Text(l10n.agentKeyIssueBtn),
+                  ),
+                  if (revealedToken != null && revealedToken!.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(HarborRadius.control),
+                        border: Border.all(color: Theme.of(ctx).colorScheme.primary.withValues(alpha: 0.4)),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(l10n.agentKeyOnceWarn, style: const TextStyle(fontSize: HarborType.small, fontWeight: FontWeight.w600)),
+                          const SizedBox(height: 6),
+                          SelectableText(revealedToken!, style: const TextStyle(fontSize: HarborType.small)),
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: TextButton(
+                              onPressed: () async {
+                                await Clipboard.setData(ClipboardData(text: revealedToken!));
+                                if (ctx.mounted) setState(() => statusNote = l10n.agentKeyCopiedNote);
+                              },
+                              child: Text(l10n.agentKeyCopyBtn),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                  if (statusNote != null) ...[
+                    const SizedBox(height: 6),
+                    Text(statusNote!, style: const TextStyle(fontSize: HarborType.small)),
+                  ],
+                  const SizedBox(height: 12),
+                  if (session.agentKeys.isEmpty)
+                    Text(l10n.agentKeyEmptyLabel, style: const TextStyle(fontSize: 12.5))
+                  else
+                    for (final k in session.agentKeys)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text((k['label'] as String?)?.isNotEmpty == true ? k['label'] as String : 'lunotalk-cli',
+                                      style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                                  Text(
+                                    '${((k['ops'] as List?) ?? const []).contains('post') ? l10n.agentKeyReadWrite : l10n.agentKeyReadOnly} · ${k['revoked'] == true ? l10n.agentKeyRevokedLabel : l10n.agentKeyActiveLabel}',
+                                    style: const TextStyle(fontSize: 11.5),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            if (k['revoked'] != true)
+                              TextButton(
+                                onPressed: busy
+                                    ? null
+                                    : () async {
+                                        setState(() => busy = true);
+                                        await session.revokeAgentKey(k['id'].toString());
+                                        if (ctx.mounted) setState(() => busy = false);
+                                      },
+                                child: Text(l10n.agentKeyRevokeBtn),
+                              ),
+                          ],
+                        ),
+                      ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialog).pop(),
+              child: Text(l10n.agentKeyCloseBtn),
+            ),
+          ],
+        );
+      },
+    ),
+  );
 }
 
 Future<void> _qrDialog(BuildContext context) async {

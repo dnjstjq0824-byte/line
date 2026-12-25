@@ -2302,4 +2302,46 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get agentProjectBots => 'プロジェクトボット';
+
+  @override
+  String get agentKeyTitle => 'エージェント API キー';
+
+  @override
+  String get agentKeySubtitle => 'Muse 等の外部エージェント用キーを発行・管理';
+
+  @override
+  String get agentKeyLabelHint => 'キー名 (例: Muse)';
+
+  @override
+  String get agentKeyReadOnly => '読み取りのみ';
+
+  @override
+  String get agentKeyReadWrite => '読み取り + 送信';
+
+  @override
+  String get agentKeyIssueBtn => 'API キー発行';
+
+  @override
+  String get agentKeyOnceWarn => '今回のみ表示されます。今すぐコピーして保管してください。';
+
+  @override
+  String get agentKeyCopyBtn => 'コピー';
+
+  @override
+  String get agentKeyCopiedNote => 'API キーをコピーしました。';
+
+  @override
+  String get agentKeyActiveLabel => '有効';
+
+  @override
+  String get agentKeyRevokedLabel => '無効化済み';
+
+  @override
+  String get agentKeyRevokeBtn => '無効化';
+
+  @override
+  String get agentKeyEmptyLabel => '発行済みのキーはありません。';
+
+  @override
+  String get agentKeyCloseBtn => '閉じる';
 }

@@ -720,5 +720,19 @@
   "agentQueue": "คิว",
   "agentLastCheck": "ตรวจล่าสุด {time}",
   "agentReauthHelp": "Re-login: gcloud compute ssh luno-dev-vm --zone asia-northeast3-a → sudo -iu agent → bash ~/luno/setup-clis.sh login (CLI name)",
-  "agentProjectBots": "บอตโปรเจกต์"
+  "agentProjectBots": "บอตโปรเจกต์",
+  "agentKeyTitle": "คีย์ API เอเจนต์",
+  "agentKeySubtitle": "สร้างและจัดการคีย์สำหรับ Muse / เอเจนต์ภายนอก",
+  "agentKeyLabelHint": "ชื่อคีย์ (เช่น Muse)",
+  "agentKeyReadOnly": "อ่านอย่างเดียว",
+  "agentKeyReadWrite": "อ่าน + ส่ง",
+  "agentKeyIssueBtn": "สร้างคีย์ API",
+  "agentKeyOnceWarn": "แสดงครั้งเดียวเพื่อความปลอดภัย กรุณาคัดลอกตอนนี้",
+  "agentKeyCopyBtn": "คัดลอก",
+  "agentKeyCopiedNote": "คัดลอกคีย์แล้ว",
+  "agentKeyActiveLabel": "ใช้งานได้",
+  "agentKeyRevokedLabel": "เพิกถอนแล้ว",
+  "agentKeyRevokeBtn": "เพิกถอน",
+  "agentKeyEmptyLabel": "ยังไม่มีคีย์ API",
+  "agentKeyCloseBtn": "ปิด"
 }

@@ -3032,6 +3032,51 @@ class SessionController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// lunotalk-cli: long-lived room-scoped API keys (create / list / revoke).
+  List<Map<String, dynamic>> agentKeys = [];
+
+  Future<void> loadAgentKeys() async {
+    try {
+      final res = await api.call('/api/v1/agent/keys');
+      final raw = (res['keys'] as List?) ?? const [];
+      agentKeys = raw
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
+    } catch (_) {
+      agentKeys = [];
+    }
+    notifyListeners();
+  }
+
+  Future<String?> issueAgentKey({
+    String label = 'lunotalk-cli',
+    bool allowPost = true,
+  }) async {
+    String? token;
+    await run(() async {
+      final res = await api.call(
+        '/api/v1/agent/keys',
+        method: 'POST',
+        data: {
+          'label': label.trim().isEmpty ? 'lunotalk-cli' : label.trim(),
+          'rooms': ['*'],
+          'ops': allowPost ? ['read', 'post'] : ['read'],
+        },
+      );
+      token = res['token'] as String?;
+      await loadAgentKeys();
+    });
+    return token;
+  }
+
+  Future<void> revokeAgentKey(String id) async {
+    await run(() async {
+      await api.call('/api/v1/agent/keys/$id', method: 'DELETE');
+      await loadAgentKeys();
+    });
+  }
+
   Future<void> fileSupportTicket(String category, String body) {
     return run(() async {
       await api.call('/api/v1/support/tickets', method: 'POST', data: {

@@ -3183,5 +3183,61 @@
   "agentProjectBots": "프로젝트 봇",
   "@agentProjectBots": {
     "description": "GCP remote dev agent UI: agentProjectBots"
+  },
+  "agentKeyTitle": "에이전트 API 키",
+  "@agentKeyTitle": {
+    "description": "Agent API Key UI: agentKeyTitle"
+  },
+  "agentKeySubtitle": "Muse·피클 등 외부 에이전트 연동 키 발급·폐기",
+  "@agentKeySubtitle": {
+    "description": "Agent API Key UI: agentKeySubtitle"
+  },
+  "agentKeyLabelHint": "키 이름 (예: Muse, 피클)",
+  "@agentKeyLabelHint": {
+    "description": "Agent API Key UI: agentKeyLabelHint"
+  },
+  "agentKeyReadOnly": "읽기만",
+  "@agentKeyReadOnly": {
+    "description": "Agent API Key UI: agentKeyReadOnly"
+  },
+  "agentKeyReadWrite": "읽기 + 발송",
+  "@agentKeyReadWrite": {
+    "description": "Agent API Key UI: agentKeyReadWrite"
+  },
+  "agentKeyIssueBtn": "API 키 발급",
+  "@agentKeyIssueBtn": {
+    "description": "Agent API Key UI: agentKeyIssueBtn"
+  },
+  "agentKeyOnceWarn": "보안을 위해 키 원문은 지금 한 번만 표시됩니다. 안전하게 복사해 두세요.",
+  "@agentKeyOnceWarn": {
+    "description": "Agent API Key UI: agentKeyOnceWarn"
+  },
+  "agentKeyCopyBtn": "복사",
+  "@agentKeyCopyBtn": {
+    "description": "Agent API Key UI: agentKeyCopyBtn"
+  },
+  "agentKeyCopiedNote": "API 키를 클립보드에 복사했습니다.",
+  "@agentKeyCopiedNote": {
+    "description": "Agent API Key UI: agentKeyCopiedNote"
+  },
+  "agentKeyActiveLabel": "사용 가능",
+  "@agentKeyActiveLabel": {
+    "description": "Agent API Key UI: agentKeyActiveLabel"
+  },
+  "agentKeyRevokedLabel": "폐기됨",
+  "@agentKeyRevokedLabel": {
+    "description": "Agent API Key UI: agentKeyRevokedLabel"
+  },
+  "agentKeyRevokeBtn": "폐기",
+  "@agentKeyRevokeBtn": {
+    "description": "Agent API Key UI: agentKeyRevokeBtn"
+  },
+  "agentKeyEmptyLabel": "발급된 에이전트 API 키가 없습니다.",
+  "@agentKeyEmptyLabel": {
+    "description": "Agent API Key UI: agentKeyEmptyLabel"
+  },
+  "agentKeyCloseBtn": "닫기",
+  "@agentKeyCloseBtn": {
+    "description": "Agent API Key UI: agentKeyCloseBtn"
   }
 }

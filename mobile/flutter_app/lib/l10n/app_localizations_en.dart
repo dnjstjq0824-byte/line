@@ -2330,4 +2330,48 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get agentProjectBots => 'Project bots';
+
+  @override
+  String get agentKeyTitle => 'Agent API Keys';
+
+  @override
+  String get agentKeySubtitle =>
+      'Issue or revoke keys for Muse / external agents';
+
+  @override
+  String get agentKeyLabelHint => 'Key label (e.g. Muse)';
+
+  @override
+  String get agentKeyReadOnly => 'Read only';
+
+  @override
+  String get agentKeyReadWrite => 'Read & send';
+
+  @override
+  String get agentKeyIssueBtn => 'Generate key';
+
+  @override
+  String get agentKeyOnceWarn =>
+      'Shown once for security. Copy and store it now.';
+
+  @override
+  String get agentKeyCopyBtn => 'Copy';
+
+  @override
+  String get agentKeyCopiedNote => 'API key copied.';
+
+  @override
+  String get agentKeyActiveLabel => 'Active';
+
+  @override
+  String get agentKeyRevokedLabel => 'Revoked';
+
+  @override
+  String get agentKeyRevokeBtn => 'Revoke';
+
+  @override
+  String get agentKeyEmptyLabel => 'No agent API keys yet.';
+
+  @override
+  String get agentKeyCloseBtn => 'Close';
 }

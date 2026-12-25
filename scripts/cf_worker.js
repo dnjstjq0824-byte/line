@@ -5364,14 +5364,19 @@ async function followedMap(userId) {
           const { results } = await db.prepare("SELECT * FROM luno_messages WHERE conversation_id = ? AND sequence > ? AND id NOT IN (SELECT target_id FROM luno_hidden_targets WHERE target_type = 'message') ORDER BY sequence ASC LIMIT ?").bind(cid, sinceInfo.seq, limit + 1).all();
           const filtered = (results || []).filter(r => !(hs && hs.has(r.id)));
           hasMore = filtered.length > limit;
-          await hydrateReactions(filtered.slice(0, limit).map(r => r.id));
-          deltaRows = filtered.slice(0, limit).map(r => mapOut(rowToMessage(r)));
+          const pageRows = filtered.slice(0, limit);
+          await hydrateReactions(pageRows.map(r => r.id));
+          const parsedRows = pageRows.map(rowToMessage);
+          await hydrateUsersByIds(parsedRows.map(r => r.sender_id));
+          deltaRows = parsedRows.map(mapOut);
         } else {
           let list = (messages.get(cid) || []).filter(x => !(hs && hs.has(x.id)) && x.sequence > sinceInfo.seq);
           const hidMem = await hiddenTargetIds('message', list.map(x => x.id));
           list = list.filter(x => !hidMem.has(x.id)).sort((a, b) => a.sequence - b.sequence);
           hasMore = list.length > limit;
-          deltaRows = list.slice(0, limit).map(mapOut);
+          const pageList = list.slice(0, limit);
+          await hydrateUsersByIds(pageList.map(x => x.sender_id));
+          deltaRows = pageList.map(mapOut);
         }
         return json({
           messages: deltaRows,
@@ -5385,9 +5390,12 @@ async function followedMap(userId) {
         await ensureSchema();
         const { results } = await db.prepare("SELECT * FROM luno_messages WHERE conversation_id = ? AND sequence < ? AND id NOT IN (SELECT target_id FROM luno_hidden_targets WHERE target_type = 'message') ORDER BY sequence DESC LIMIT ?").bind(cid, before, limit + 1).all();
         const rows = (results || []).filter(r => !(hs && hs.has(r.id)));
-        await hydrateReactions(rows.map(r => r.id));
+        const pageRows = rows.slice(0, limit).reverse();
+        await hydrateReactions(pageRows.map(r => r.id));
+        const parsedRows = pageRows.map(rowToMessage);
+        await hydrateUsersByIds(parsedRows.map(r => r.sender_id));
         return json({
-          messages: rows.slice(0, limit).reverse().map(r => mapOut(rowToMessage(r))),
+          messages: parsedRows.map(mapOut),
           has_more: rows.length > limit,
           ...(isRoomsAlias ? { room_id: cid, last_sequence: conv.last_sequence || 0 } : {})
         });
@@ -5396,8 +5404,10 @@ async function followedMap(userId) {
       const hidMem = await hiddenTargetIds('message', list.map(x => x.id));
       list = list.filter(x => !hidMem.has(x.id));
       if (before) list = list.filter(x => x.sequence < before);
+      const pageList = list.slice(-limit);
+      await hydrateUsersByIds(pageList.map(x => x.sender_id));
       return json({
-        messages: list.slice(-limit).map(mapOut),
+        messages: pageList.map(mapOut),
         has_more: list.length > limit,
         ...(isRoomsAlias ? { room_id: cid, last_sequence: conv.last_sequence || 0 } : {})
       });
@@ -8083,12 +8093,12 @@ async function downloadPage(env, url) {
 const LATEST_ANDROID_BUILD = {
   platform: 'android',
   version: '2.0.0',
-  build: 32,
+  build: 33,
   package: 'com.lunotalk.messenger',
   assets: [
-    { abi: 'arm64-v8a', label: 'arm64', recommended: true, file: 'luno-messenger-arm64.apk', size_bytes: 44680415, sha256: 'AFBCECF812B28EE4E89BA186602E9B9330D7FA08FB11E71AA515621C926654F3', url: 'https://github.com/dnjstjq0824-byte/line/releases/download/v2.0.0-build32/luno-messenger-arm64.apk' },
-    { abi: 'armeabi-v7a', label: 'arm32', file: 'luno-messenger-arm32.apk', size_bytes: 35700559, sha256: 'DD3AF164B8E7C9FAC7F51ED67372B0988A12E0C831F578BBCB72E87E89587EBF', url: 'https://github.com/dnjstjq0824-byte/line/releases/download/v2.0.0-build32/luno-messenger-arm32.apk' },
-    { abi: 'x86_64', label: 'x86_64', file: 'luno-messenger-x86_64.apk', size_bytes: 51135703, sha256: 'C143BA23F991B5BAE6E2F3E2F106EA26CE0164E5B5289EAAE708D4ED54FF958D', url: 'https://github.com/dnjstjq0824-byte/line/releases/download/v2.0.0-build32/luno-messenger-x86_64.apk' },
+    { abi: 'arm64-v8a', label: 'arm64', recommended: true, file: 'luno-messenger-arm64.apk', size_bytes: 44680531, sha256: '6CF9CA9B62FC7B4B8D2EDAFF74CA2D9DD1C70F05B45D749B6AB09F1764DF95CE', url: 'https://github.com/dnjstjq0824-byte/line/releases/download/v2.0.0-build33/luno-messenger-arm64.apk' },
+    { abi: 'armeabi-v7a', label: 'arm32', file: 'luno-messenger-arm32.apk', size_bytes: 35700675, sha256: 'F9A8D65B21D25635FE6F40C5D96F36CD4B9C05CE0F19FE5277F33A660BEAB971', url: 'https://github.com/dnjstjq0824-byte/line/releases/download/v2.0.0-build33/luno-messenger-arm32.apk' },
+    { abi: 'x86_64', label: 'x86_64', file: 'luno-messenger-x86_64.apk', size_bytes: 51201351, sha256: 'C6FA44694A8CAE898FF8F8FA7D834B1AA179284937EB578FA8F9A29577E8DE07', url: 'https://github.com/dnjstjq0824-byte/line/releases/download/v2.0.0-build33/luno-messenger-x86_64.apk' },
   ],
 };
 
@@ -8147,17 +8157,24 @@ const workerCore = {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const hostInfo = classifyHost(effectiveHostname(request, env));
-    // Support both /api/v1/* and api.{domain}/v1/* versioned API prefix.
+    // Support /api/v1/*, api.{domain}/v1/*, and bare /rooms* on api host or agent-key auth.
+    const isRoomsBare = (url.pathname === '/rooms' || url.pathname.startsWith('/rooms/')) && (
+      hostInfo.role === 'api' ||
+      /^Bearer\s+cf-(?:key|bot)-/.test(request.headers.get('Authorization') || '') ||
+      /^cf-(?:key|bot)-/.test(request.headers.get('X-API-Key') || '')
+    );
     const apiPath = url.pathname.startsWith('/api/v1/')
       ? url.pathname.slice('/api/v1/'.length)
-      : (url.pathname.startsWith('/v1/') && url.pathname !== '/v1/connect' ? url.pathname.slice('/v1/'.length) : null);
+      : (url.pathname.startsWith('/v1/') && url.pathname !== '/v1/connect'
+          ? url.pathname.slice('/v1/'.length)
+          : (isRoomsBare ? url.pathname.slice(1) : null));
     if ((apiPath === 'store/orders' || apiPath === 'wallet/charge') && request.method === 'POST' && env.PAYMENTS_ENABLED !== 'true') {
       return json({ error: 'payments unavailable: verified provider integration required', code: 'PAYMENTS_DISABLED' }, 503);
     }
     // Edge routing: www 301, .well-known direct 200 JSON, robots/sitemap/llms,
     // SSR deep links (/invite/*, /@*, /join/*), /{LANG} 301 normalization,
     // store-review localized pages, and Geo-IP 302 landing redirect.
-    const edgeResponse = await handleMessengerEdgeRouting(request, env, {
+    const edgeResponse = isRoomsBare ? null : await handleMessengerEdgeRouting(request, env, {
       legalVersions: LEGAL_VERSIONS,
       lookupInvite: async (code) => {
         const db = env && env.DB;
@@ -8216,7 +8233,7 @@ const workerCore = {
       if (env && env.ASSETS) return env.ASSETS.fetch(request);
       return new Response('Not Found', { status: 404 });
     }
-    const backendRoute = url.pathname.startsWith('/api/') || url.pathname.startsWith('/v1/') || ['/healthz', '/readyz', '/metrics'].includes(url.pathname);
+    const backendRoute = url.pathname.startsWith('/api/') || url.pathname.startsWith('/v1/') || isRoomsBare || ['/healthz', '/readyz', '/metrics'].includes(url.pathname);
     // Valid origins are proxied transparently by the export wrapper (no edge
     // header rewrites); only a misconfigured origin fails closed here.
     if (gatewayOriginFor(request, env) === 'invalid') {
@@ -9143,6 +9160,12 @@ const workerCore = {
       }
       if (authUser.agentScope && !roomCliApi().isAgentKeyRouteAllowed(p, request.method)) {
         return json({ error: 'forbidden' }, 403);
+      }
+      if (authUser.agentScope) {
+        const keyLimit = Math.max(10, Number(env?.AGENT_KEY_RATE_LIMIT || 120));
+        if (!(await rateLimit('rl:agentkey:' + authUser.agentScope.id, keyLimit))) {
+          return json({ error: 'too many requests', code: 'RATE_LIMITED' }, 429);
+        }
       }
 
       // Management APIs must not inherit the permissions of a customer who

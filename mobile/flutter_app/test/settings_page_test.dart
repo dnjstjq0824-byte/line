@@ -121,4 +121,21 @@ void main() {
     await tester.pumpAndSettle();
     expect(s.error, isNotEmpty);
   });
+
+  testWidgets('agent API keys dialog opens with permission toggles',
+      (WidgetTester tester) async {
+    final s = _fixture();
+    await tester.pumpWidget(_wrap(s));
+    await tester.pumpAndSettle();
+    final row = find.byKey(const ValueKey('agent-api-keys-row'));
+    await tester.ensureVisible(row);
+    await tester.pumpAndSettle();
+    expect(find.text('에이전트 API 키'), findsOneWidget);
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('agent-key-label-input')), findsOneWidget);
+    expect(find.byKey(const ValueKey('agent-key-scope-read')), findsOneWidget);
+    expect(find.byKey(const ValueKey('agent-key-scope-write')), findsOneWidget);
+    expect(find.byKey(const ValueKey('agent-key-issue-btn')), findsOneWidget);
+  });
 }

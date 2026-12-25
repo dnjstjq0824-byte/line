@@ -4427,6 +4427,90 @@ abstract class AppLocalizations {
   /// In ko, this message translates to:
   /// **'프로젝트 봇'**
   String get agentProjectBots;
+
+  /// Agent API Key UI: agentKeyTitle
+  ///
+  /// In ko, this message translates to:
+  /// **'에이전트 API 키'**
+  String get agentKeyTitle;
+
+  /// Agent API Key UI: agentKeySubtitle
+  ///
+  /// In ko, this message translates to:
+  /// **'Muse·피클 등 외부 에이전트 연동 키 발급·폐기'**
+  String get agentKeySubtitle;
+
+  /// Agent API Key UI: agentKeyLabelHint
+  ///
+  /// In ko, this message translates to:
+  /// **'키 이름 (예: Muse, 피클)'**
+  String get agentKeyLabelHint;
+
+  /// Agent API Key UI: agentKeyReadOnly
+  ///
+  /// In ko, this message translates to:
+  /// **'읽기만'**
+  String get agentKeyReadOnly;
+
+  /// Agent API Key UI: agentKeyReadWrite
+  ///
+  /// In ko, this message translates to:
+  /// **'읽기 + 발송'**
+  String get agentKeyReadWrite;
+
+  /// Agent API Key UI: agentKeyIssueBtn
+  ///
+  /// In ko, this message translates to:
+  /// **'API 키 발급'**
+  String get agentKeyIssueBtn;
+
+  /// Agent API Key UI: agentKeyOnceWarn
+  ///
+  /// In ko, this message translates to:
+  /// **'보안을 위해 키 원문은 지금 한 번만 표시됩니다. 안전하게 복사해 두세요.'**
+  String get agentKeyOnceWarn;
+
+  /// Agent API Key UI: agentKeyCopyBtn
+  ///
+  /// In ko, this message translates to:
+  /// **'복사'**
+  String get agentKeyCopyBtn;
+
+  /// Agent API Key UI: agentKeyCopiedNote
+  ///
+  /// In ko, this message translates to:
+  /// **'API 키를 클립보드에 복사했습니다.'**
+  String get agentKeyCopiedNote;
+
+  /// Agent API Key UI: agentKeyActiveLabel
+  ///
+  /// In ko, this message translates to:
+  /// **'사용 가능'**
+  String get agentKeyActiveLabel;
+
+  /// Agent API Key UI: agentKeyRevokedLabel
+  ///
+  /// In ko, this message translates to:
+  /// **'폐기됨'**
+  String get agentKeyRevokedLabel;
+
+  /// Agent API Key UI: agentKeyRevokeBtn
+  ///
+  /// In ko, this message translates to:
+  /// **'폐기'**
+  String get agentKeyRevokeBtn;
+
+  /// Agent API Key UI: agentKeyEmptyLabel
+  ///
+  /// In ko, this message translates to:
+  /// **'발급된 에이전트 API 키가 없습니다.'**
+  String get agentKeyEmptyLabel;
+
+  /// Agent API Key UI: agentKeyCloseBtn
+  ///
+  /// In ko, this message translates to:
+  /// **'닫기'**
+  String get agentKeyCloseBtn;
 }
 
 class _AppLocalizationsDelegate

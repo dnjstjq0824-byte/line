@@ -2303,4 +2303,46 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get agentProjectBots => '프로젝트 봇';
+
+  @override
+  String get agentKeyTitle => '에이전트 API 키';
+
+  @override
+  String get agentKeySubtitle => 'Muse·피클 등 외부 에이전트 연동 키 발급·폐기';
+
+  @override
+  String get agentKeyLabelHint => '키 이름 (예: Muse, 피클)';
+
+  @override
+  String get agentKeyReadOnly => '읽기만';
+
+  @override
+  String get agentKeyReadWrite => '읽기 + 발송';
+
+  @override
+  String get agentKeyIssueBtn => 'API 키 발급';
+
+  @override
+  String get agentKeyOnceWarn => '보안을 위해 키 원문은 지금 한 번만 표시됩니다. 안전하게 복사해 두세요.';
+
+  @override
+  String get agentKeyCopyBtn => '복사';
+
+  @override
+  String get agentKeyCopiedNote => 'API 키를 클립보드에 복사했습니다.';
+
+  @override
+  String get agentKeyActiveLabel => '사용 가능';
+
+  @override
+  String get agentKeyRevokedLabel => '폐기됨';
+
+  @override
+  String get agentKeyRevokeBtn => '폐기';
+
+  @override
+  String get agentKeyEmptyLabel => '발급된 에이전트 API 키가 없습니다.';
+
+  @override
+  String get agentKeyCloseBtn => '닫기';
 }

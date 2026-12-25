@@ -272,9 +272,82 @@ async function submitSupportTicket() {
   }
 }
 
+interface AgentKeyItem {
+  id: string
+  label: string
+  rooms: string[]
+  ops: string[]
+  expires_at: number
+  revoked: boolean
+  created_at: string
+}
+
+const agentKeys = ref<AgentKeyItem[]>([])
+const agentKeysLoaded = ref(false)
+const agentKeyBusy = ref(false)
+const agentKeyLabel = ref('')
+const agentKeyScope = ref<'read' | 'read_post'>('read_post')
+const agentKeySecretOnce = ref('')
+const agentKeyNote = ref('')
+
+async function fetchAgentKeys() {
+  await wrap(async () => {
+    const res = await api<{ keys: AgentKeyItem[] }>('/api/v1/agent/keys', 'GET')
+    agentKeys.value = res?.keys || []
+    agentKeysLoaded.value = true
+  })
+}
+
+async function issueAgentKey() {
+  if (agentKeyBusy.value) return
+  agentKeyBusy.value = true
+  agentKeyNote.value = ''
+  try {
+    await wrap(async () => {
+      const ops = agentKeyScope.value === 'read' ? ['read'] : ['read', 'post']
+      const res = await api<{ token: string }>('/api/v1/agent/keys', 'POST', {
+        label: agentKeyLabel.value.trim() || 'lunotalk-cli',
+        rooms: ['*'],
+        ops,
+      })
+      agentKeySecretOnce.value = res?.token || ''
+      agentKeyLabel.value = ''
+      agentKeyNote.value = t('mvAgentKeyIssued')
+      await fetchAgentKeys()
+    })
+  } finally {
+    agentKeyBusy.value = false
+  }
+}
+
+async function revokeAgentKey(id: string) {
+  if (agentKeyBusy.value) return
+  agentKeyBusy.value = true
+  try {
+    await wrap(async () => {
+      await api('/api/v1/agent/keys/' + encodeURIComponent(id), 'DELETE')
+      agentKeyNote.value = t('mvAgentKeyRevokedMsg')
+      await fetchAgentKeys()
+    })
+  } finally {
+    agentKeyBusy.value = false
+  }
+}
+
+async function copyAgentKey() {
+  if (!agentKeySecretOnce.value) return
+  try {
+    await navigator.clipboard.writeText(agentKeySecretOnce.value)
+    agentKeyNote.value = t('mvAgentKeyCopied')
+  } catch {
+    agentKeyNote.value = ''
+  }
+}
+
 onMounted(() => {
   refreshNotifyState()
   void fetchPasskeys()
+  void fetchAgentKeys()
   void fetchSupportTickets()
   void api<Record<string, unknown>>('/api/v1/me/settings').then((prefs) => { linkPreviews.value = prefs.link_previews !== false }).catch(() => {})
 })
@@ -412,6 +485,48 @@ onMounted(() => {
               </div>
             </div>
             <div v-else-if="passkeyLoaded" class="muted ln-small-note">{{ t('mvPasskeyNoKeys') }}</div>
+          </div>
+
+          <div class="setting-group ln-setting-card" data-testid="agent-keys-card">
+            <strong class="ln-setting-heading"><LunoIcon name="key" :size="15" /><span>{{ t('mvAgentKeyTitle') }}</span></strong>
+            <p class="muted ln-small-note">{{ t('mvAgentKeyDesc') }}</p>
+            <form class="ln-agent-key-form" @submit.prevent="issueAgentKey">
+              <input v-model="agentKeyLabel" :placeholder="t('mvAgentKeyLabelPh')" :aria-label="t('mvAgentKeyLabelPh')" class="pc-login-input" />
+              <div class="locale-choice-grid ln-agent-scope-row" role="radiogroup" :aria-label="t('mvAgentKeyPermLabel')">
+                <button type="button" class="btn-locale-pill" :class="{ active: agentKeyScope === 'read' }" @click="agentKeyScope = 'read'">
+                  {{ t('mvAgentKeyReadOnly') }}
+                </button>
+                <button type="button" class="btn-locale-pill" :class="{ active: agentKeyScope === 'read_post' }" @click="agentKeyScope = 'read_post'">
+                  {{ t('mvAgentKeyReadWrite') }}
+                </button>
+              </div>
+              <button type="submit" class="btn-primary ln-agent-key-issue" :disabled="agentKeyBusy">
+                {{ agentKeyBusy ? t('profile_saving') : t('mvAgentKeyCreate') }}
+              </button>
+            </form>
+            <div v-if="agentKeySecretOnce" class="ln-agent-key-reveal" role="status">
+              <small>{{ t('mvAgentKeyOnceWarn') }}</small>
+              <div class="flex-row">
+                <code class="ln-agent-key-code">{{ agentKeySecretOnce }}</code>
+                <button type="button" class="btn-secondary ln-btn-xs" @click="copyAgentKey">{{ t('mvAgentKeyCopy') }}</button>
+              </div>
+            </div>
+            <div v-if="agentKeyNote" class="muted ln-small-note" role="status">{{ agentKeyNote }}</div>
+            <div v-if="agentKeys.length" class="ln-passkey-list">
+              <div v-for="ak in agentKeys" :key="ak.id" class="setting-toggle-row ln-small-row">
+                <div class="ln-agent-key-meta">
+                  <strong>{{ ak.label || 'lunotalk-cli' }}</strong>
+                  <span class="muted">
+                    {{ ak.ops.includes('post') ? t('mvAgentKeyReadWrite') : t('mvAgentKeyReadOnly') }}
+                    · {{ ak.revoked ? t('mvAgentKeyRevoked') : t('mvAgentKeyActive') }}
+                  </span>
+                </div>
+                <button v-if="!ak.revoked" type="button" class="btn-delete-keep" :disabled="agentKeyBusy" @click="revokeAgentKey(ak.id)">
+                  {{ t('mvRevoke') }}
+                </button>
+              </div>
+            </div>
+            <div v-else-if="agentKeysLoaded" class="muted ln-small-note">{{ t('mvAgentKeyEmpty') }}</div>
           </div>
 
           <div class="setting-group ln-setting-card">
@@ -618,6 +733,28 @@ onMounted(() => {
 .ln-small-note { font-size: 12px; margin: 0; }
 .ln-small-row { font-size: 12px; }
 .ln-passkey-list { display: flex; flex-direction: column; gap: 6px; }
+.ln-agent-key-form { display: flex; flex-direction: column; gap: 8px; }
+.ln-agent-scope-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.ln-agent-key-issue { min-height: 40px; }
+.ln-agent-key-reveal {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--ln-accent-soft);
+  border: 1px solid color-mix(in srgb, var(--ln-accent) 30%, transparent);
+}
+.ln-agent-key-reveal small { font-size: 11.5px; color: var(--ln-text); font-weight: 600; }
+.ln-agent-key-code {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  word-break: break-all;
+  color: var(--ln-text);
+}
+.ln-agent-key-meta { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ln-agent-key-meta strong { font-size: 12.5px; color: var(--ln-text); }
 .ln-qr-approve-row { display: flex; flex-wrap: wrap; gap: 8px; }
 .ln-qr-approve-row input { flex: 1 1 120px; min-width: 0; }
 .ln-action-pair { display: flex; gap: 8px; }
