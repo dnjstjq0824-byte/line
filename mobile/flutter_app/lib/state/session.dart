@@ -443,6 +443,26 @@ class SessionController extends ChangeNotifier {
     notifyListeners();
   }
 
+  String _friendlyError(Object e) {
+    final raw = e.toString().replaceFirst('Exception: ', '').trim();
+    final lower = raw.toLowerCase();
+    final status = e is ApiException ? e.statusCode : 0;
+    if (status == 401 || lower == 'unauthorized' || lower == 'invalid token' || lower.contains('token expired')) {
+      return strings.errUnauthorized;
+    }
+    if (status == 403 || lower == 'forbidden') {
+      return strings.errForbidden;
+    }
+    if (lower.contains('room admin privileges required')) {
+      return strings.errWebhookAdminOnly;
+    }
+    if (status == 429 || lower.contains('too many requests')) {
+      return strings.errRateLimited;
+    }
+    if (raw.isEmpty) return strings.errTransient;
+    return raw;
+  }
+
   Future<void> run(Future<void> Function() action) async {
     if (busy) return;
     busy = true;
@@ -452,7 +472,7 @@ class SessionController extends ChangeNotifier {
     try {
       await action();
     } catch (e) {
-      error = e.toString().replaceFirst('Exception: ', '');
+      error = _friendlyError(e);
       reportError(e);
     } finally {
       busy = false;
@@ -3097,7 +3117,7 @@ class SessionController extends ChangeNotifier {
           .toList();
     } catch (e) {
       roomWebhooks = [];
-      roomWebhookError = e.toString().replaceFirst('Exception: ', '');
+      roomWebhookError = _friendlyError(e);
     }
     notifyListeners();
   }
@@ -3136,7 +3156,7 @@ class SessionController extends ChangeNotifier {
       );
       return {'delivered': res['delivered'] == true, 'status': res['status'], 'error': res['error'] ?? ''};
     } catch (e) {
-      return {'delivered': false, 'error': e.toString().replaceFirst('Exception: ', '')};
+      return {'delivered': false, 'error': _friendlyError(e)};
     } finally {
       await loadRoomWebhooks(roomId);
     }

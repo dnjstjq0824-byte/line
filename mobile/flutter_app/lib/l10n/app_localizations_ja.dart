@@ -2381,4 +2381,16 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get roomWebhookPendingLabel => '未送信';
+
+  @override
+  String get errUnauthorized => 'セッションの有効期限が切れました。再度ログインしてください。';
+
+  @override
+  String get errForbidden => 'この操作を行う権限がありません。';
+
+  @override
+  String get errWebhookAdminOnly => 'グループの Webhook は管理者のみ設定できます。';
+
+  @override
+  String get errRateLimited => 'リクエストが多すぎます。しばらくしてから再試行してください。';
 }

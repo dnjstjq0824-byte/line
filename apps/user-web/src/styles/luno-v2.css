@@ -221,8 +221,22 @@ ul, ol {list-style:none;margin:0;padding:0}
 .luno-desktop-app :is(.chat-main-heading,.ad-tag-title,.pc-chat-item-name,.chat-item-name,.call-peer-name){color:var(--ln-text)!important}
 .luno-desktop-app :is(.btn-start-chat-large,.btn-green-send){background:var(--ln-accent)!important;color:var(--ln-on-accent)!important;border-radius:12px!important}
 .luno-desktop-app .btn-subaction-pill{color:var(--ln-text)!important;background:var(--ln-subtle)!important;border-color:var(--ln-line)!important}
-.luno-desktop-app :is(.pc-chat-messages-canvas){background:var(--ln-chat)!important;padding:32px!important;overflow-x:hidden}
+.luno-desktop-app :is(.pc-chat-messages-canvas){background:var(--ln-chat)!important;padding:32px!important;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;scrollbar-width:thin}
 .luno-desktop-app .pc-speech-bubble{max-width:100%;box-sizing:border-box;overflow-wrap:anywhere}
+.luno-desktop-app .pc-speech-bubble.is-optimistic{opacity:.72}
+.luno-desktop-app .pc-speech-bubble.is-failed{border:1px solid color-mix(in srgb,var(--ln-danger,#ef4444) 55%,transparent)!important}
+.luno-desktop-app .ln-failed-bar{margin-top:6px;display:flex;justify-content:flex-end}
+.luno-desktop-app .ln-retry-send-btn{padding:3px 9px;border-radius:999px;background:color-mix(in srgb,var(--ln-danger,#ef4444) 14%,var(--ln-surface));color:var(--ln-danger,#ef4444);font-size:11.5px;font-weight:700}
+.luno-desktop-app .ln-long-toggle{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:6px;background:color-mix(in srgb,var(--ln-text) 8%,transparent);color:var(--ln-accent);font-size:11.5px;font-weight:700;vertical-align:baseline}
+.luno-desktop-app .ln-chat-skeleton{display:flex;flex-direction:column;gap:14px;padding:8px 0}
+.luno-desktop-app .ln-skel-row{display:flex;align-items:flex-end;gap:8px}
+.luno-desktop-app .ln-skel-row.mine{justify-content:flex-end}
+.luno-desktop-app .ln-skel-av{width:34px;height:34px;border-radius:50%;background:color-mix(in srgb,var(--ln-surface) 75%,transparent);flex-shrink:0}
+.luno-desktop-app .ln-skel-bubble{height:40px;border-radius:16px;background:linear-gradient(90deg,color-mix(in srgb,var(--ln-surface) 65%,transparent) 25%,color-mix(in srgb,var(--ln-surface) 92%,transparent) 50%,color-mix(in srgb,var(--ln-surface) 65%,transparent) 75%);background-size:200% 100%;animation:ln-skel-shimmer 1.2s ease-in-out infinite}
+.luno-desktop-app .ln-skel-bubble.w1{width:170px}
+.luno-desktop-app .ln-skel-bubble.w2{width:230px;height:52px}
+.luno-desktop-app .ln-skel-bubble.w3{width:130px}
+@keyframes ln-skel-shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
 .luno-desktop-app .pc-speech-bubble :is(img,video,audio,pre,table){max-width:100%;box-sizing:border-box}
 .luno-desktop-app .pc-speech-bubble audio{width:min(240px,100%)}
 .luno-desktop-app :is(.bubble-file-card,.bubble-location-card,.bubble-contact-card){max-width:100%;min-width:0;overflow-wrap:anywhere}
@@ -875,8 +889,9 @@ ul, ol {list-style:none;margin:0;padding:0}
 /* Composer: one box. Wide = text on top, tools + send underneath. */
 .lx-composer-dock {
   position: relative;
+  z-index: 95;
   flex-shrink: 0;
-  padding: 10px 16px 14px;
+  padding: 8px 16px 10px;
   background: var(--ln-surface);
   border-top: 1px solid var(--ln-line);
 }
@@ -885,8 +900,8 @@ ul, ol {list-style:none;margin:0;padding:0}
   grid-template-columns: minmax(0, 1fr) auto;
   grid-template-areas: "input input" "tools send";
   align-items: center;
-  gap: 4px 8px;
-  padding: 6px 8px 8px;
+  gap: 2px 8px;
+  padding: 4px 8px 6px;
   border: 1px solid var(--ln-line);
   border-radius: 14px;
   background: var(--ln-bg);
@@ -895,9 +910,9 @@ ul, ol {list-style:none;margin:0;padding:0}
 .lx-composer-input {
   grid-area: input;
   width: 100%;
-  min-height: 48px;
-  max-height: 180px;
-  padding: 6px 6px 2px;
+  min-height: 38px;
+  max-height: 120px;
+  padding: 4px 6px 2px;
   border: 0 !important;
   outline: none;
   resize: none;
@@ -906,7 +921,7 @@ ul, ol {list-style:none;margin:0;padding:0}
   font: inherit;
   /* 16px: smaller inputs make iOS zoom the page on focus. */
   font-size: var(--text-input-size, 1rem) !important;
-  line-height: 1.5;
+  line-height: 1.45;
   field-sizing: content;
 }
 .lx-composer-tools { grid-area: tools; display: flex; align-items: center; gap: 2px; min-width: 0; color: var(--ln-muted); }
@@ -1456,7 +1471,15 @@ html, body {
 .luno-desktop-app .reply-composer-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
 .luno-desktop-app .reply-composer-bar > span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .luno-desktop-app .reply-composer-bar > button{flex-shrink:0}
-.luno-desktop-app .sticker-picker-popover{max-width:100%;box-sizing:border-box;overflow-x:hidden}
+.luno-desktop-app .sticker-picker-popover{max-width:100%;box-sizing:border-box;overflow-x:hidden;z-index:96 !important;border-radius:16px 16px 0 0}
+.luno-desktop-app .sticker-img-mini{width:54px;height:54px;object-fit:contain;display:block;border-radius:8px;background:color-mix(in srgb,var(--ln-line) 30%,transparent)}
+.luno-desktop-app .attach-panel-popover{z-index:96 !important}
+.luno-desktop-app .btn-scroll-bottom.has-new{width:auto;padding:0 14px;gap:6px;border-radius:999px;background:var(--ln-accent);color:var(--ln-on-accent,#fff);border-color:transparent;font-size:12.5px}
+.luno-desktop-app .pc-msg-bubble-group{position:relative}
+.luno-desktop-app .pc-msg-row .pc-bubble-toolbar{top:-28px;max-width:min(420px,calc(100vw - 48px));flex-wrap:wrap;padding:3px 6px}
+@media (min-width: 700px) and (max-width: 1099px) {
+  .luno-desktop-app .attach-panel-popover.lx-attach { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+}
 .luno-desktop-app .sticker-cat-tabs{flex-wrap:wrap;gap:6px}
 .luno-desktop-app .attach-panel-popover .attach-panel-item{min-width:0;overflow:hidden}
 .luno-desktop-app .attach-panel-popover .attach-panel-item small{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 2px}
@@ -1860,7 +1883,7 @@ html.ln-dialog-open body { overflow: hidden; }
     align-items: flex-end;
     padding: max(24px, env(safe-area-inset-top)) 0 0 !important;
   }
-  .luno-desktop-app :is(.standard-modal-box, .modal-card, .fx-modal) {
+  .luno-desktop-app :is(.standard-modal-box, .modal-card, .fx-modal, .ln-profile-sheet) {
     width: 100% !important;
     max-width: 100% !important;
     max-height: calc(100dvh - max(24px, env(safe-area-inset-top))) !important;
@@ -1869,7 +1892,7 @@ html.ln-dialog-open body { overflow: hidden; }
     padding-bottom: env(safe-area-inset-bottom);
   }
   /* Grab handle: tells the eye this is a sheet. */
-  .luno-desktop-app :is(.standard-modal-box, .modal-card, .fx-modal)::before {
+  .luno-desktop-app :is(.standard-modal-box, .modal-card, .fx-modal, .ln-profile-sheet)::before {
     content: '';
     flex: none;
     align-self: center;

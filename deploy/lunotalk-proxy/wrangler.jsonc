@@ -14,6 +14,7 @@
     { "pattern": "web.lunotalk.com", "custom_domain": true },
     { "pattern": "api.lunotalk.com", "custom_domain": true },
     { "pattern": "ws.lunotalk.com", "custom_domain": true },
-    { "pattern": "cdn.lunotalk.com", "custom_domain": true }
+    { "pattern": "cdn.lunotalk.com", "custom_domain": true },
+    { "pattern": "hooks.lunotalk.com", "custom_domain": true }
   ]
 }

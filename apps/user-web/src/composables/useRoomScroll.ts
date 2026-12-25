@@ -16,8 +16,10 @@ export function useRoomScroll() {
       if (el) el.scrollTop = el.scrollHeight
     }
     pin()
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(pin)
     void nextTick().then(() => {
       pin()
+      if (typeof requestAnimationFrame === 'function') requestAnimationFrame(pin)
       setTimeout(pin, 150)
       setTimeout(pin, 500)
     })

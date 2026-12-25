@@ -2400,4 +2400,17 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get roomWebhookPendingLabel => 'ยังไม่เคยส่ง';
+
+  @override
+  String get errUnauthorized => 'เซสชันหมดอายุ กรุณาเข้าสู่ระบบอีกครั้ง';
+
+  @override
+  String get errForbidden => 'ไม่มีสิทธิ์ในการดำเนินการนี้';
+
+  @override
+  String get errWebhookAdminOnly =>
+      'เฉพาะหัวหน้าห้องหรือผู้ดูแลเท่านั้นที่ตั้งค่าเว็บฮุกกลุ่มได้';
+
+  @override
+  String get errRateLimited => 'ส่งคำขอบ่อยเกินไป กรุณารอสักครู่แล้วลองใหม่';
 }

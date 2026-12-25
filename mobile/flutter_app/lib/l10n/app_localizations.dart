@@ -4583,6 +4583,30 @@ abstract class AppLocalizations {
   /// In ko, this message translates to:
   /// **'미전송'**
   String get roomWebhookPendingLabel;
+
+  /// Error localization: errUnauthorized
+  ///
+  /// In ko, this message translates to:
+  /// **'로그인이 만료되었습니다. 다시 로그인해 주세요.'**
+  String get errUnauthorized;
+
+  /// Error localization: errForbidden
+  ///
+  /// In ko, this message translates to:
+  /// **'접근 권한이 없습니다.'**
+  String get errForbidden;
+
+  /// Error localization: errWebhookAdminOnly
+  ///
+  /// In ko, this message translates to:
+  /// **'그룹방 웹훅은 방장·관리자만 설정할 수 있습니다.'**
+  String get errWebhookAdminOnly;
+
+  /// Error localization: errRateLimited
+  ///
+  /// In ko, this message translates to:
+  /// **'요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.'**
+  String get errRateLimited;
 }
 
 class _AppLocalizationsDelegate

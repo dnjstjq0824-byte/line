@@ -746,5 +746,9 @@
   "roomWebhookDeleteBtn": "Delete",
   "roomWebhookEmptyLabel": "No webhooks registered for this room.",
   "roomWebhookNoRoomsLabel": "No rooms available for webhooks.",
-  "roomWebhookPendingLabel": "Not sent yet"
+  "roomWebhookPendingLabel": "Not sent yet",
+  "errUnauthorized": "Session expired. Please log in again.",
+  "errForbidden": "You do not have permission for this action.",
+  "errWebhookAdminOnly": "Only room owners or admins can configure group webhooks.",
+  "errRateLimited": "Too many requests. Please try again shortly."
 }

@@ -136,6 +136,8 @@ const emit = defineEmits<{
   send: []
   'send-command': [text: string]
   'composer-enter': [event: KeyboardEvent]
+  'drop-files': [files: FileList]
+  'retry-send': [msg: Message]
 }>()
 
 const autoTranslateEnabled = defineModel<boolean>('autoTranslateEnabled', { required: true })
@@ -269,6 +271,40 @@ watch(showStickerPicker, async (open) => {
 // C1: header ⋯ menu and composer + panel are pane-local UI state.
 const showTopbarMenu = ref(false)
 const showAttachPanel = ref(false)
+function closeComposerPopovers() {
+  showAttachPanel.value = false
+  showStickerPicker.value = false
+}
+function toggleAttachPanel() {
+  const next = !showAttachPanel.value
+  showStickerPicker.value = false
+  showAttachPanel.value = next
+}
+function toggleStickerPicker() {
+  const next = !showStickerPicker.value
+  showAttachPanel.value = false
+  showStickerPicker.value = next
+}
+
+// Long-message collapse (#112) & pasted/dropped files (#280, #281)
+const LONG_MSG_LIMIT = 420
+const expandedLongMsgs = ref<Record<string, boolean>>({})
+function isLongMessage(body: string | undefined | null): boolean {
+  return String(body || '').length > LONG_MSG_LIMIT
+}
+function onComposerPaste(ev: ClipboardEvent) {
+  const files = ev.clipboardData?.files
+  if (files && files.length > 0) {
+    ev.preventDefault()
+    emit('drop-files', files)
+  }
+}
+function onRoomDrop(ev: DragEvent) {
+  const files = ev.dataTransfer?.files
+  if (files && files.length > 0) {
+    emit('drop-files', files)
+  }
+}
 
 // The composer grows with its text up to a cap, then scrolls.
 const composerInput = ref<HTMLTextAreaElement | null>(null)
@@ -276,7 +312,7 @@ function fitComposer() {
   const el = composerInput.value
   if (!el) return
   el.style.height = 'auto'
-  el.style.height = `${Math.min(el.scrollHeight, 168)}px`
+  el.style.height = `${Math.min(el.scrollHeight, 120)}px`
 }
 watch(draftMessage, () => { void nextTick(fitComposer) })
 onMounted(fitComposer)
@@ -309,11 +345,48 @@ function pressCancel() {
 
 // FX-21: the jump button only earns its pixels while scrolled up.
 const showJumpBottom = ref(false)
+const newMsgBelow = ref(0)
+let prevMsgCount = 0
 function trackCanvasScroll(ev: Event) {
   const el = ev.target as HTMLElement | null
   if (!el) return
-  showJumpBottom.value = el.scrollHeight - el.scrollTop - el.clientHeight > 120
+  const up = el.scrollHeight - el.scrollTop - el.clientHeight > 120
+  showJumpBottom.value = up
+  if (!up) newMsgBelow.value = 0
 }
+function jumpToBottomClicked() {
+  newMsgBelow.value = 0
+  emit('scroll-bottom')
+}
+watch(
+  () => props.selectedChatId,
+  (id) => {
+    closeComposerPopovers()
+    showTopbarMenu.value = false
+    showJumpBottom.value = false
+    newMsgBelow.value = 0
+    expandedLongMsgs.value = {}
+    prevMsgCount = props.messages.length
+    if (!id) return
+    void nextTick(() => {
+      fitComposer()
+      emit('scroll-bottom')
+      if (!props.selectedChat?.official) {
+        composerInput.value?.focus({ preventScroll: true })
+      }
+    })
+  },
+  { immediate: true },
+)
+watch(
+  () => props.messages.length,
+  (len) => {
+    if (showJumpBottom.value && len > prevMsgCount) {
+      newMsgBelow.value += len - prevMsgCount
+    }
+    prevMsgCount = len
+  },
+)
 
 // FX-19: search hits scroll the canvas to the message and flash it.
 const flashedMessageId = ref('')
@@ -392,7 +465,7 @@ const PHOTO_EFFECT_FILTER: Record<string, string> = { none: 'none', gray: 'grays
 </script>
 
 <template>
-  <section class="lx-room">
+  <section class="lx-room" @dragover.prevent @drop.prevent="onRoomDrop" @keydown.escape="closeComposerPopovers">
     <!-- Room header -->
     <header class="lx-room-head">
       <button type="button" class="lx-icon-btn lx-back" :title="t('mvGoBack')" :aria-label="t('mvGoBack')" @click="emit('back')">
@@ -556,14 +629,17 @@ const PHOTO_EFFECT_FILTER: Record<string, string> = { none: 'none', gray: 'grays
     </div>
 
     <!-- Message History Canvas -->
-    <div :ref="messagesCanvasRef" class="pc-chat-messages-canvas" :class="'wallpaper-' + chatWallpaper" @scroll="trackCanvasScroll">
+    <div :ref="messagesCanvasRef" class="pc-chat-messages-canvas" :class="'wallpaper-' + chatWallpaper" @scroll="trackCanvasScroll" @click="closeComposerPopovers">
       <div v-if="!isLoadingMessages && hasEarlierMessages" class="ln-history-control">
         <button type="button" class="btn-secondary" :disabled="earlierMessagesLoading" @click="emit('load-earlier')">{{ t(earlierMessagesLoading ? 'history_loading' : 'history_earlier') }}</button>
         <p v-if="earlierMessagesError" role="alert">{{ earlierMessagesError }}</p>
       </div>
-      <!-- Loading State -->
-      <div v-if="isLoadingMessages" class="chat-canvas-state">
-        <p class="empty-muted">{{ t('mvLoadingChat') }}</p>
+      <!-- Loading Skeleton State -->
+      <div v-if="isLoadingMessages" class="ln-chat-skeleton" aria-busy="true" :aria-label="t('mvLoadingChat')">
+        <div class="ln-skel-row other"><span class="ln-skel-av"></span><span class="ln-skel-bubble w1"></span></div>
+        <div class="ln-skel-row mine"><span class="ln-skel-bubble w2"></span></div>
+        <div class="ln-skel-row other"><span class="ln-skel-av"></span><span class="ln-skel-bubble w3"></span></div>
+        <div class="ln-skel-row mine"><span class="ln-skel-bubble w1"></span></div>
       </div>
 
       <!-- Scoped Error State with Retry -->
@@ -694,7 +770,7 @@ const PHOTO_EFFECT_FILTER: Record<string, string> = { none: 'none', gray: 'grays
               <!-- Speech Bubble -->
               <div
                 class="pc-speech-bubble"
-                :class="{ 'is-sticker': msg.kind === 'sticker' && !msg.unsent, 'is-media': (msg.kind === 'image' || msg.kind === 'video') && !!msg.metadata?.attachment_id && !msg.unsent }"
+                :class="{ 'is-sticker': msg.kind === 'sticker' && !msg.unsent, 'is-media': (msg.kind === 'image' || msg.kind === 'video') && !!msg.metadata?.attachment_id && !msg.unsent, 'is-optimistic': !!(msg as any)._optimistic, 'is-failed': !!(msg as any)._failed }"
                 @contextmenu.prevent="emit('message-menu', $event, msg)"
                 @touchstart.passive="pressStart($event, msg)"
                 @touchmove.passive="pressCancel"
@@ -733,7 +809,10 @@ const PHOTO_EFFECT_FILTER: Record<string, string> = { none: 'none', gray: 'grays
                   <span class="badge-kind">{{ msg.kind === 'proposal' ? t('msgKindProposal') : msg.kind === 'decision' ? t('msgKindDecision') : t('msgKindReport') }}</span>
                   {{ msg.body }}
                 </div>
-                <div v-else class="bubble-text-content"><template v-if="msg._e2eeError">{{ t('mvE2eeUnreadable') }}</template><template v-else><template v-for="(part, pi) in linkParts(keepSeedText(msg, t) ?? msg.body)" :key="pi"><a v-if="part.href" class="bubble-link" :href="part.href" target="_blank" rel="noopener noreferrer nofollow" @click.stop>{{ part.text }}</a><template v-else>{{ part.text }}</template></template></template></div>
+                <div v-else class="bubble-text-content"><template v-if="msg._e2eeError">{{ t('mvE2eeUnreadable') }}</template><template v-else><template v-for="(part, pi) in linkParts(isLongMessage(keepSeedText(msg, t) ?? msg.body) && !expandedLongMsgs[msg.id] ? (keepSeedText(msg, t) ?? msg.body).slice(0, LONG_MSG_LIMIT) + '…' : (keepSeedText(msg, t) ?? msg.body))" :key="pi"><a v-if="part.href" class="bubble-link" :href="part.href" target="_blank" rel="noopener noreferrer nofollow" @click.stop>{{ part.text }}</a><template v-else>{{ part.text }}</template></template><button v-if="isLongMessage(keepSeedText(msg, t) ?? msg.body)" type="button" class="ln-long-toggle" @click.stop="expandedLongMsgs[msg.id] = !expandedLongMsgs[msg.id]">{{ expandedLongMsgs[msg.id] ? t('mvReadLess') : t('mvReadMore') }}</button></template></div>
+                <div v-if="(msg as any)._failed" class="ln-failed-bar">
+                  <button type="button" class="ln-retry-send-btn" @click.stop="emit('retry-send', msg)">↻ {{ t('mvRetrySend') }}</button>
+                </div>
                 <div v-if="!msg.unsent && msg.kind === 'proposal' && canDecide && proposalState(msg) === 'pending'" class="bubble-decide-row">
                   <button class="btn-decide-approve" @click="emit('decide', msg, 'approved')">{{ t('apprApprove') }}</button>
                   <button class="btn-decide-reject" @click="emit('decide', msg, 'rejected')">{{ t('apprReject') }}</button>
@@ -804,13 +883,17 @@ const PHOTO_EFFECT_FILTER: Record<string, string> = { none: 'none', gray: 'grays
     </div>
 
     <!-- Floating Scroll-to-Bottom Button (Matching Screenshot 7) -->
-    <button class="btn-scroll-bottom" v-show="showJumpBottom" :title="t('mvJumpBottom')" :aria-label="t('mvJumpBottom')" @click="emit('scroll-bottom')">
-      ↓
+    <button class="btn-scroll-bottom" v-show="showJumpBottom" :class="{ 'has-new': newMsgBelow > 0 }" :title="t('mvJumpBottom')" :aria-label="t('mvJumpBottom')" @click="jumpToBottomClicked">
+      <span v-if="newMsgBelow > 0" class="ln-jump-new-label">{{ t('mvNewMsgBelow') }} · {{ newMsgBelow }}</span>
+      <span>↓</span>
     </button>
 
     <!-- Chat Input Composer -->
     <!-- C2: official rooms are read-only (no composer, no calls) -->
     <footer v-if="!selectedChat?.official" class="lx-composer-dock">
+      <!-- Unified outside-click layer for both Sticker Picker and Attach Popover -->
+      <div v-if="showAttachPanel || showStickerPicker" class="lx-attach-layer" @click="closeComposerPopovers"></div>
+
       <!-- Reply Preview Banner -->
       <div v-if="replyToMessage" class="reply-composer-bar">
         <span>{{ t('mvReplyTo') }}<strong>{{ replyToMessage.body }}</strong></span>
@@ -897,9 +980,8 @@ const PHOTO_EFFECT_FILTER: Record<string, string> = { none: 'none', gray: 'grays
 
       <!-- C1: attachments collapse into the + panel; voice stays out so a
            recording can always be stopped without reopening anything. -->
-      <div v-if="showAttachPanel" class="lx-attach-layer" @click="showAttachPanel = false"></div>
       <div v-if="showAttachPanel" class="attach-panel-popover lx-attach" role="menu">
-        <button class="attach-panel-item" @click="showStickerPicker = !showStickerPicker; showAttachPanel = false"><span class="lx-attach-icon"><LunoIcon name="smile" :size="22" /></span><small>{{ t('mvAttachSticker') }}</small></button>
+        <button class="attach-panel-item" @click="toggleStickerPicker"><span class="lx-attach-icon"><LunoIcon name="smile" :size="22" /></span><small>{{ t('mvAttachSticker') }}</small></button>
         <button class="attach-panel-item" :disabled="uploading" @click="emit('camera-open'); showAttachPanel = false"><span class="lx-attach-icon"><LunoIcon name="camera" :size="22" /></span><small>{{ t('mvAttachPhoto') }}</small></button>
         <button class="attach-panel-item" :disabled="uploading" @click="emit('attach', 'file'); showAttachPanel = false"><span class="lx-attach-icon"><LunoIcon name="attach" :size="22" /></span><small>{{ t('mvAttachFile') }}</small></button>
         <button class="attach-panel-item" @click="emit('poll-create'); showAttachPanel = false"><span class="lx-attach-icon"><LunoIcon name="check-all" :size="22" /></span><small>{{ t('mvMakePoll') }}</small></button>
@@ -929,10 +1011,10 @@ const PHOTO_EFFECT_FILTER: Record<string, string> = { none: 'none', gray: 'grays
       <!-- Composer: one box. Wide screens put the tools under the text; phones put them beside it. -->
       <form class="lx-composer" :aria-busy="sendingConversations.has(selectedChatId)" @submit.prevent="emit('send')">
         <div class="lx-composer-tools">
-          <button type="button" class="lx-icon-btn" :class="{ active: showAttachPanel }" :title="t('mvMoreActions')" :aria-label="t('mvMoreActions')" :aria-expanded="showAttachPanel" @click="showAttachPanel = !showAttachPanel"><LunoIcon name="plus" :size="20" /></button>
-          <button type="button" class="lx-icon-btn lx-wide-only" :class="{ active: showStickerPicker }" :title="t('mvAttachSticker')" :aria-label="t('mvAttachSticker')" @click="showStickerPicker = !showStickerPicker"><LunoIcon name="smile" :size="20" /></button>
-          <button type="button" class="lx-icon-btn lx-wide-only" :title="t('mvAttachFile')" :aria-label="t('mvAttachFile')" :disabled="uploading" @click="emit('attach', 'file')"><LunoIcon name="attach" :size="20" /></button>
-          <button type="button" class="lx-icon-btn" :class="{ recording: isRecordingVoice }" :title="isRecordingVoice ? t('mvRecStop') : t('mvRecStart')" :aria-label="isRecordingVoice ? t('mvRecStop') : t('mvRecStart')" @click="emit('voice-toggle')">
+          <button type="button" class="lx-icon-btn" :class="{ active: showAttachPanel }" :title="t('mvMoreActions')" :aria-label="t('mvMoreActions')" :aria-expanded="showAttachPanel" @click="toggleAttachPanel"><LunoIcon name="plus" :size="20" /></button>
+          <button type="button" class="lx-icon-btn lx-wide-only" :class="{ active: showStickerPicker }" :title="t('mvAttachSticker')" :aria-label="t('mvAttachSticker')" @click="toggleStickerPicker"><LunoIcon name="smile" :size="20" /></button>
+          <button type="button" class="lx-icon-btn lx-wide-only" :title="t('mvAttachFile')" :aria-label="t('mvAttachFile')" :disabled="uploading" @click="closeComposerPopovers(); emit('attach', 'file')"><LunoIcon name="attach" :size="20" /></button>
+          <button type="button" class="lx-icon-btn" :class="{ recording: isRecordingVoice }" :title="isRecordingVoice ? t('mvRecStop') : t('mvRecStart')" :aria-label="isRecordingVoice ? t('mvRecStop') : t('mvRecStart')" @click="closeComposerPopovers(); emit('voice-toggle')">
             <LunoIcon :name="isRecordingVoice ? 'stop' : 'mic'" :size="20" />
           </button>
         </div>
@@ -945,6 +1027,9 @@ const PHOTO_EFFECT_FILTER: Record<string, string> = { none: 'none', gray: 'grays
           :aria-label="t('lxMessagePh')"
           :title="t('inputPlaceholder')"
           rows="1"
+          @focus="closeComposerPopovers"
+          @pointerdown="closeComposerPopovers"
+          @paste="onComposerPaste"
           @keydown.enter.exact="emit('composer-enter', $event)"
         ></textarea>
         <button class="lx-send" :title="t('sendBtn')" :aria-label="t('sendBtn')" :disabled="!draftMessage.trim() || sendingConversations.has(selectedChatId)">

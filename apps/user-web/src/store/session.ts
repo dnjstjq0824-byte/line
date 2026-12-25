@@ -113,13 +113,43 @@ export async function ensureSession(): Promise<boolean> {
   if (token.value) return true
   return (await tryRefresh()) !== null
 }
+export function localizeError(err: unknown): string {
+  const raw = err instanceof Error ? err.message : String(err || '')
+  const trimmed = raw.trim()
+  const lower = trimmed.toLowerCase()
+  const status = err instanceof ApiError ? err.status : 0
+  if (status === 401 || lower === 'unauthorized' || lower === 'invalid token' || lower.includes('token expired') || lower === 'session expired') {
+    return t('session_expired')
+  }
+  if (status === 403 || lower === 'forbidden') return t('errForbidden')
+  if (lower.includes('room admin privileges required for webhooks')) return t('errWebhookAdminOnly')
+  if (status === 404 || lower === 'not found') return t('errNotFound')
+  if (status === 429 || lower.includes('too many requests') || lower.includes('rate limit')) return t('errRateLimited')
+  if (lower === 'failed to fetch' || lower === 'load failed' || lower.startsWith('networkerror')) return t('errNetwork')
+  if (!trimmed || /^http 5\d\d$/i.test(trimmed)) return t('errServer')
+  return trimmed
+}
+
+let sessionExpiredHandler: (() => void) | null = null
+export function registerSessionExpiredHandler(fn: (() => void) | null) {
+  sessionExpiredHandler = fn
+}
+function handleExpiredAuth(hadSession: boolean) {
+  if (!hadSession) return
+  token.value = ''
+  error.value = t('session_expired')
+  sessionExpiredHandler?.()
+}
+
 export const api = async <T,>(path: string, method = 'GET', body?: unknown, signal?: AbortSignal): Promise<T> => {
   try {
     return await request<T>(path, token.value || null, method, body, signal)
   } catch (e) {
     if (e instanceof ApiError && e.status === 401 && !path.startsWith('/api/v1/auth/')) {
+      const hadSession = Boolean(token.value || currentUser.value)
       const fresh = await tryRefresh()
       if (fresh) return await request<T>(path, fresh, method, body, signal)
+      handleExpiredAuth(hadSession)
     }
     throw e
   }
@@ -133,8 +163,10 @@ export async function authedFetch(pathOrUrl: string, init: RequestInit = {}): Pr
   }
   let res = await run(token.value)
   if (res.status === 401 && !url.includes('/api/v1/auth/')) {
+    const hadSession = Boolean(token.value || currentUser.value)
     const fresh = await tryRefresh()
     if (fresh) res = await run(fresh)
+    else handleExpiredAuth(hadSession)
   }
   return res
 }
@@ -144,7 +176,7 @@ export const wrap = async (job: () => Promise<void>) => {
   try {
     await job()
   } catch (e) {
-    error.value = (e as Error).message
+    error.value = localizeError(e)
     reportError(e, { surface: 'user-web' })
   }
 }

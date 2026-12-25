@@ -2382,4 +2382,16 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get roomWebhookPendingLabel => '미전송';
+
+  @override
+  String get errUnauthorized => '로그인이 만료되었습니다. 다시 로그인해 주세요.';
+
+  @override
+  String get errForbidden => '접근 권한이 없습니다.';
+
+  @override
+  String get errWebhookAdminOnly => '그룹방 웹훅은 방장·관리자만 설정할 수 있습니다.';
+
+  @override
+  String get errRateLimited => '요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.';
 }

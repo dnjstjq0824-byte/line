@@ -5,6 +5,7 @@
 // Geo-IP country (`X-Luno-Country`) plus `X-Forwarded-Host`.
 // www.lunotalk.com permanently redirects (301) to the apex domain.
 const UPSTREAM = 'https://luno-messenger.dnjstjqppk.workers.dev';
+const HOOKS_UPSTREAM = 'https://luno-hooks.dnjstjqppk.workers.dev';
 
 export default {
   async fetch(request) {
@@ -13,7 +14,8 @@ export default {
       url.hostname = 'lunotalk.com';
       return Response.redirect(url.toString(), 301);
     }
-    const target = UPSTREAM + url.pathname + url.search;
+    const upstream = url.hostname === 'hooks.lunotalk.com' ? HOOKS_UPSTREAM : UPSTREAM;
+    const target = upstream + url.pathname + url.search;
     const forwarded = new Request(target, request);
     forwarded.headers.set('X-Forwarded-Host', url.hostname);
     forwarded.headers.set('X-Forwarded-Proto', 'https');
@@ -24,9 +26,9 @@ export default {
     const res = await fetch(forwarded, { redirect: 'manual' });
     if (res.status >= 300 && res.status < 400) {
       const loc = res.headers.get('Location');
-      if (loc && loc.startsWith(UPSTREAM)) {
+      if (loc && loc.startsWith(upstream)) {
         const headers = new Headers(res.headers);
-        headers.set('Location', `https://${url.hostname}${loc.slice(UPSTREAM.length)}`);
+        headers.set('Location', `https://${url.hostname}${loc.slice(upstream.length)}`);
         return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
       }
     }

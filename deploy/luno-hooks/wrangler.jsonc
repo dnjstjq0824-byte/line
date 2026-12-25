@@ -1,0 +1,14 @@
+{
+  "name": "luno-hooks",
+  "account_id": "6d53e0a853ad74dec5fefcd4b4600e3a",
+  "main": "worker.js",
+  "workers_dev": true,
+  "compatibility_date": "2026-01-01",
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "luno-hooks-db",
+      "database_id": "67a0a773-4fee-4326-a04c-b7d2a3c71fee"
+    }
+  ]
+}

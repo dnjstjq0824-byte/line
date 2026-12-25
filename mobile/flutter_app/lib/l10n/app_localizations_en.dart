@@ -2412,4 +2412,17 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get roomWebhookPendingLabel => 'Not sent yet';
+
+  @override
+  String get errUnauthorized => 'Session expired. Please log in again.';
+
+  @override
+  String get errForbidden => 'You do not have permission for this action.';
+
+  @override
+  String get errWebhookAdminOnly =>
+      'Only room owners or admins can configure group webhooks.';
+
+  @override
+  String get errRateLimited => 'Too many requests. Please try again shortly.';
 }

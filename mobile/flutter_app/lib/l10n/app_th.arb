@@ -746,5 +746,9 @@
   "roomWebhookDeleteBtn": "ลบ",
   "roomWebhookEmptyLabel": "ยังไม่มีเว็บฮุกในห้องนี้",
   "roomWebhookNoRoomsLabel": "ไม่มีห้องแชทสำหรับตั้งค่าเว็บฮุก",
-  "roomWebhookPendingLabel": "ยังไม่เคยส่ง"
+  "roomWebhookPendingLabel": "ยังไม่เคยส่ง",
+  "errUnauthorized": "เซสชันหมดอายุ กรุณาเข้าสู่ระบบอีกครั้ง",
+  "errForbidden": "ไม่มีสิทธิ์ในการดำเนินการนี้",
+  "errWebhookAdminOnly": "เฉพาะหัวหน้าห้องหรือผู้ดูแลเท่านั้นที่ตั้งค่าเว็บฮุกกลุ่มได้",
+  "errRateLimited": "ส่งคำขอบ่อยเกินไป กรุณารอสักครู่แล้วลองใหม่"
 }

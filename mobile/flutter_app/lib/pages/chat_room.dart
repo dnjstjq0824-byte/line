@@ -176,9 +176,17 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
               Container(
                 color: LunoTheme.chatRoomBackgroundColor(
                     dark ? Brightness.dark : Brightness.light),
-                child: loading
-                    ? const Center(child: CircularProgressIndicator())
-                    : ListView.builder(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.translucent,
+                  onTap: () {
+                    if (session.showStickerPicker) {
+                      session.toggleStickerPicker();
+                    }
+                    FocusScope.of(context).unfocus();
+                  },
+                  child: loading
+                      ? const Center(child: CircularProgressIndicator())
+                      : ListView.builder(
                         // Reversed: a room opens at the newest message (bottom)
                         // like LINE, new messages stay pinned to the bottom and
                         // late-loading photos grow upward instead of pushing the
@@ -220,6 +228,7 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
                           );
                         },
                       ),
+                ),
               ),
               if (_showJump)
                 Positioned(
@@ -2512,6 +2521,11 @@ class _Composer extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(vertical: 4),
                     child: TextField(
                       controller: controller,
+                      onTap: () {
+                        if (session.showStickerPicker) {
+                          session.toggleStickerPicker();
+                        }
+                      },
                       style: const TextStyle(fontSize: LunoType.inputSize),
                       minLines: 1,
                       maxLines: dense ? 4 : 6,

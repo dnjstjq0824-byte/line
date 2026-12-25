@@ -52,10 +52,12 @@ import {
   currentUser,
   error,
   fetchAppVersion,
+  localizeError,
   note,
   paymentsEnabled,
   ensureSession,
   readStoredDeviceId,
+  registerSessionExpiredHandler,
   t,
   token,
   wrap,
@@ -800,7 +802,6 @@ async function selectChat(convId: string) {
   activeNav.value = 'chats'
   selectedChatId.value = convId
   selectedFriendProfile.value = null
-  messages.value = []
   hasEarlierMessages.value = false
   earlierMessagesLoading.value = false
   earlierMessagesError.value = ''
@@ -811,7 +812,9 @@ async function selectChat(convId: string) {
   if (cachedRoom && cachedRoom.length) {
     messages.value = cachedRoom
     isLoadingMessages.value = false
+    scrollToBottom()
   } else {
+    messages.value = []
     isLoadingMessages.value = true
   }
   const version = ++chatSelectVersion
@@ -842,10 +845,12 @@ async function selectChat(convId: string) {
     if (roomMessageCache.size > 20) roomMessageCache.delete(roomMessageCache.keys().next().value as string)
     hasEarlierMessages.value = fresh.length === 50
     pinnedList.value = pinsRes.pins || []
+    // Pin immediately when fresh messages land before secondary background calls finish.
+    scrollToBottom()
     if (messages.value.length > 0) {
       const last = messages.value[messages.value.length - 1]
       if (last.sequence) {
-        await api(`/api/v1/conversations/${convId}/read`, 'POST', { sequence: last.sequence }).catch(() => {})
+        void api(`/api/v1/conversations/${convId}/read`, 'POST', { sequence: last.sequence }).catch(() => {})
       }
     }
     if (autoTranslateEnabled.value && messages.value.length > 0) {
@@ -857,13 +862,11 @@ async function selectChat(convId: string) {
       }
     }
     await Promise.all([loadChats(), loadPolls(convId)])
-    // Scroll after the list + poll re-renders land; the pin retries in
-    // useRoomScroll cover the async tail (proposal states, translations).
     scrollToBottom()
     void loadProposalStates(convId)
   } catch (e: any) {
     if (selectedChatId.value === convId && version === chatSelectVersion && !messages.value.length) {
-      conversationError.value = e?.message || t('mvLoadMsgsFailed')
+      conversationError.value = localizeError(e) || t('mvLoadMsgsFailed')
       messages.value = []
     }
   } finally {
@@ -935,6 +938,23 @@ async function sendMessage() {
   const timeout = setTimeout(() => controller.abort(), 30000)
   draftMessage.value = ''
   replyToMessage.value = null
+  const optId = `opt-${clientId}`
+  const nextSeq = (messages.value[messages.value.length - 1]?.sequence || 0) + 0.001
+  if (selectedChatId.value === convId) {
+    messages.value.push({
+      id: optId,
+      conversation_id: convId,
+      sender_id: senderId,
+      client_id: clientId,
+      sequence: nextSeq,
+      kind: 'text',
+      body,
+      created_at: new Date().toISOString(),
+      ...(replyId ? { reply_to: replyId } : {}),
+      _optimistic: true,
+    } as any)
+    scrollToBottom()
+  }
   // GCP remote dev: engine chip + picked @mentions ride along in project-bot rooms.
   const agentMeta = kind === 'text' && agentEnabled.value && roomProjects((room?.members || []).map((u) => u.id)).length
     ? { engine: engineFor(convId), mentions: takeMentions(convId, body) } : null
@@ -948,31 +968,43 @@ async function sendMessage() {
       ...(agentMeta ? { metadata: agentMeta } : {})
     }, controller.signal)
     if (currentUser.value?.id !== senderId) return
-    if (selectedChatId.value === convId && !messages.value.some(m => m.id === res.message.id)) {
-      // E5: our own send echoes ciphertext; stitch the plaintext we just sealed.
-      if (kind === 'ciphertext') {
-        res.message.kind = 'text'
-        res.message.body = body
-        res.message._e2ee = true
+    if (kind === 'ciphertext') {
+      res.message.kind = 'text'
+      res.message.body = body
+      res.message._e2ee = true
+    }
+    if (selectedChatId.value === convId) {
+      const idx = messages.value.findIndex(m => m.id === optId)
+      if (idx !== -1 && !messages.value.some(m => m.id === res.message.id)) {
+        messages.value.splice(idx, 1, res.message)
+      } else {
+        if (idx !== -1) messages.value.splice(idx, 1)
+        if (!messages.value.some(m => m.id === res.message.id)) messages.value.push(res.message)
       }
-      messages.value.push(res.message)
+      roomMessageCache.set(convId, messages.value.slice(-50))
     }
     playSendSound()
     scrollToBottom()
-    await loadChats()
+    void loadChats()
   } catch (e) {
     if (currentUser.value?.id !== senderId) return
     if (e instanceof ApiError && e.status === 401) {
+      messages.value = messages.value.filter(m => m.id !== optId)
       error.value = t('session_expired')
       void router.push('/login')
     } else if (!(e instanceof ApiError)) {
+      messages.value = messages.value.filter(m => m.id !== optId)
       try {
         await queueOfflineMessage({ owner_id: senderId, client_id: clientId, conversation_id: convId, kind: 'text', body, ...(replyId ? { reply_to: replyId } : {}) })
         note.value = t('message_queued')
         if (navigator.onLine) void processOfflineQueue()
         return
       } catch { error.value = t('message_queue_failed') }
-    } else { error.value = e.message }
+    } else {
+      const opt = messages.value.find(m => m.id === optId) as any
+      if (opt) { opt._optimistic = false; opt._failed = true }
+      error.value = localizeError(e)
+    }
     // A rejected request or failed local save must leave a recoverable draft.
     if (selectedChatId.value === convId && !draftMessage.value) {
       draftMessage.value = body
@@ -985,6 +1017,12 @@ async function sendMessage() {
     pendingSet.delete(convId)
     if (pendingSends.get(convId) === controller) pendingSends.delete(convId)
   }
+}
+
+function retryFailedMessage(msg: Message) {
+  messages.value = messages.value.filter(m => m.id !== msg.id)
+  if (!draftMessage.value.trim()) draftMessage.value = msg.body || ''
+  void sendMessage()
 }
 
 function handleComposerEnter(event: KeyboardEvent) {
@@ -1036,6 +1074,13 @@ async function uploadSelectedFile(event: Event) {
   const input = event.target as HTMLInputElement
   const file = input.files?.[0]
   input.value = ''
+  if (file) await uploadSingleFile(file)
+}
+async function handleDropFiles(files: FileList) {
+  const file = files[0]
+  if (file) await uploadSingleFile(file)
+}
+async function uploadSingleFile(file: File) {
   const conversation = selectedChatId.value
   if (!file || !conversation || uploading.value) return
   if (file.type.startsWith('image/')) {
@@ -1286,6 +1331,10 @@ const {
 
 
 onMounted(async () => {
+  registerSessionExpiredHandler(() => {
+    clearLocalSession()
+    void router.push('/login')
+  })
   document.addEventListener('visibilitychange', handleVisibilityChange)
   // GCP remote dev: project bots + VM status (no UI for accounts not on the allowlist).
   startAgentPolling()
@@ -1601,6 +1650,8 @@ onBeforeUnmount(() => {
         @send="sendMessage"
         @send-command="sendCommand"
         @composer-enter="handleComposerEnter"
+        @drop-files="handleDropFiles"
+        @retry-send="retryFailedMessage"
       />
 
       <!-- Case B: Friend Profile Selected Preview (Screenshot 5) -->

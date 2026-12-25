@@ -231,7 +231,8 @@ async function toggleProfileEditor() {
   margin-top: -46px;
   overflow-y: auto;
   overflow-x: hidden;
-  padding: 0 20px 22px;
+  -webkit-overflow-scrolling: touch;
+  padding: 0 20px max(28px, env(safe-area-inset-bottom));
 }
 .ln-profile-avatar-wrap {
   display: flex;
@@ -259,6 +260,8 @@ async function toggleProfileEditor() {
   font-size: 20px;
   font-weight: 800;
   color: var(--ln-text);
+  overflow-wrap: anywhere;
+  word-break: keep-all;
 }
 .ln-profile-identity .user-handle {
   margin-top: 4px;

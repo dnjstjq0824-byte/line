@@ -7,7 +7,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 const BASE = 'https://localhost';
-const TAG = 'v2.0.0-build34';
+const TAG = 'v2.0.0-build35';
 const GH = `https://github.com/dnjstjq0824-byte/line/releases/download/${TAG}`;
 
 let isoCounter = 9600;
@@ -140,30 +140,30 @@ test('GET /app, /mobile and /apk redirect to the static download page', async ()
   }
 });
 
-test('GET /api/v1/app/latest reports the per-ABI Build 34 assets', async () => {
+test('GET /api/v1/app/latest reports the per-ABI Build 35 assets', async () => {
   const { api } = await isolate();
   const res = await api('/api/v1/app/latest');
   assert.equal(res.status, 200);
   const body = await res.json();
   assert.equal(body.platform, 'android');
   assert.equal(body.version, '2.0.0');
-  assert.equal(body.build, 34);
+  assert.equal(body.build, 35);
   assert.equal(body.package, 'com.lunotalk.messenger');
   assert.equal(body.assets.length, 3);
   const byAbi = Object.fromEntries(body.assets.map((a) => [a.abi, a]));
   assert.deepEqual(byAbi['arm64-v8a'], {
     abi: 'arm64-v8a', label: 'arm64', recommended: true, file: 'luno-messenger-arm64.apk',
-    size_bytes: 44680723, sha256: 'C23A4862A623D669F7D3F6C3FC9F8E69DA93394EA21C2C989B28DAFB17CD3FEB',
+    size_bytes: 44680727, sha256: '2CDE30D48A4CDC025C74B6631DFF93BD2E8B83CAA7487370C7231D7B20BDB6D9',
     url: `${GH}/luno-messenger-arm64.apk`,
   });
   assert.deepEqual(byAbi['armeabi-v7a'], {
     abi: 'armeabi-v7a', label: 'arm32', file: 'luno-messenger-arm32.apk',
-    size_bytes: 35733639, sha256: 'D75EBAD1D4629C4E2E5F60A2449E54823D8FF804128E949050A2A54FDEBBA7C7',
+    size_bytes: 35733639, sha256: '16352E3E3B5707941DE2FECC1FE511DFFCD7362E6D8F81B51AE8210DAD030F51',
     url: `${GH}/luno-messenger-arm32.apk`,
   });
   assert.deepEqual(byAbi['x86_64'], {
     abi: 'x86_64', label: 'x86_64', file: 'luno-messenger-x86_64.apk',
-    size_bytes: 51201547, sha256: 'BBED875162292D9AFBDDBFAA44E904B0D058E8C816AF573D5547D90C607072DA',
+    size_bytes: 51201551, sha256: '1F20A9EC88969AD42173DC0A7EDBDE2C0B3FF84207F333B1BB78E166485C131A',
     url: `${GH}/luno-messenger-x86_64.apk`,
   });
 });

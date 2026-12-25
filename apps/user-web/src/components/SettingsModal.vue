@@ -14,6 +14,7 @@ import {
   authedFetch,
   currentLocale,
   isDarkMode,
+  localizeError,
   note,
   setLocale,
   t,
@@ -403,7 +404,7 @@ async function fetchRoomWebhooks() {
     roomWebhooks.value = res?.webhooks || []
   } catch (e) {
     roomWebhooks.value = []
-    roomWebhookNote.value = (e as Error).message || ''
+    roomWebhookNote.value = localizeError(e)
   } finally {
     roomWebhooksLoaded.value = true
   }
@@ -433,7 +434,7 @@ async function registerRoomWebhook() {
     roomWebhookNote.value = t('mvRoomWebhookCreated')
     await fetchRoomWebhooks()
   } catch (e) {
-    roomWebhookNote.value = (e as Error).message || ''
+    roomWebhookNote.value = localizeError(e)
   } finally {
     roomWebhookBusy.value = false
   }
@@ -463,11 +464,11 @@ async function testRoomWebhook(hookId: string) {
     if (body.delivered) {
       roomWebhookNote.value = t('mvRoomWebhookTestOk').replace('{s}', String(body.status || res.status))
     } else {
-      const reason = body.error || `HTTP ${body.status || res.status}`
+      const reason = body.error ? localizeError(new Error(body.error)) : `HTTP ${body.status || res.status}`
       roomWebhookNote.value = t('mvRoomWebhookTestFail').replace('{err}', reason)
     }
   } catch (e) {
-    roomWebhookNote.value = t('mvRoomWebhookTestFail').replace('{err}', (e as Error).message || 'network')
+    roomWebhookNote.value = t('mvRoomWebhookTestFail').replace('{err}', localizeError(e))
   } finally {
     await fetchRoomWebhooks()
     roomWebhookBusy.value = false
@@ -484,7 +485,7 @@ async function deleteRoomWebhook(hookId: string) {
     roomWebhookNote.value = t('mvRoomWebhookDeleted')
     await fetchRoomWebhooks()
   } catch (e) {
-    roomWebhookNote.value = (e as Error).message || ''
+    roomWebhookNote.value = localizeError(e)
   } finally {
     roomWebhookBusy.value = false
   }
@@ -915,10 +916,14 @@ onMounted(() => {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 16px;
+  scrollbar-width: thin;
+  scrollbar-gutter: stable;
+  -webkit-overflow-scrolling: touch;
+  padding: 16px 16px 28px;
   display: flex;
   flex-direction: column;
   gap: 12px;
+  box-shadow: inset 0 -16px 14px -14px rgba(15, 23, 42, 0.12);
 }
 .ln-setting-card {
   display: flex;

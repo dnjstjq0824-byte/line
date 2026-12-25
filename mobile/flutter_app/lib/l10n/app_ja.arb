@@ -746,5 +746,9 @@
   "roomWebhookDeleteBtn": "削除",
   "roomWebhookEmptyLabel": "このルームに Webhook はありません。",
   "roomWebhookNoRoomsLabel": "Webhook を設定できるルームがありません。",
-  "roomWebhookPendingLabel": "未送信"
+  "roomWebhookPendingLabel": "未送信",
+  "errUnauthorized": "セッションの有効期限が切れました。再度ログインしてください。",
+  "errForbidden": "この操作を行う権限がありません。",
+  "errWebhookAdminOnly": "グループの Webhook は管理者のみ設定できます。",
+  "errRateLimited": "リクエストが多すぎます。しばらくしてから再試行してください。"
 }
