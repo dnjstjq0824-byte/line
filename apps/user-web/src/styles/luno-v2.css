@@ -221,7 +221,11 @@ ul, ol {list-style:none;margin:0;padding:0}
 .luno-desktop-app :is(.chat-main-heading,.ad-tag-title,.pc-chat-item-name,.chat-item-name,.call-peer-name){color:var(--ln-text)!important}
 .luno-desktop-app :is(.btn-start-chat-large,.btn-green-send){background:var(--ln-accent)!important;color:var(--ln-on-accent)!important;border-radius:12px!important}
 .luno-desktop-app .btn-subaction-pill{color:var(--ln-text)!important;background:var(--ln-subtle)!important;border-color:var(--ln-line)!important}
-.luno-desktop-app .pc-chat-messages-canvas{background:var(--ln-chat)!important;padding:32px!important}
+.luno-desktop-app :is(.pc-chat-messages-canvas){background:var(--ln-chat)!important;padding:32px!important;overflow-x:hidden}
+.luno-desktop-app .pc-speech-bubble{max-width:100%;box-sizing:border-box;overflow-wrap:anywhere}
+.luno-desktop-app .pc-speech-bubble :is(img,video,audio,pre,table){max-width:100%;box-sizing:border-box}
+.luno-desktop-app .pc-speech-bubble audio{width:min(240px,100%)}
+.luno-desktop-app :is(.bubble-file-card,.bubble-location-card,.bubble-contact-card){max-width:100%;min-width:0;overflow-wrap:anywhere}
 .luno-desktop-app .pc-speech-bubble{border-radius:18px!important;padding:10px 14px!important;box-shadow:0 1px 2px rgba(15,23,42,.08);line-height:1.48!important}
 .luno-desktop-app .pc-msg-row.mine .pc-speech-bubble{background:var(--bubble-mine-bg, #95EC69)!important;color:var(--bubble-mine-text, #111827)!important;border-bottom-right-radius:4px!important}
 .luno-desktop-app .pc-msg-row:not(.mine) .pc-speech-bubble{background:var(--bubble-theirs-bg, #FFFFFF)!important;color:var(--bubble-theirs-text, #111827)!important;border:1px solid rgba(15,23,42,.06);border-top-left-radius:4px!important;border-bottom-left-radius:18px!important}
@@ -1449,6 +1453,17 @@ html, body {
 .luno-desktop-app .lx-search { border-radius: 999px; background: var(--surface-input, #F2F4F3); border-color: transparent; }
 .luno-desktop-app .lx-search:focus-within { background: var(--ln-surface); border-color: var(--ln-accent); }
 .luno-desktop-app .lx-chip.active { background: var(--ln-accent); border-color: var(--ln-accent); color: var(--ln-on-accent); }
+.luno-desktop-app .reply-composer-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+.luno-desktop-app .reply-composer-bar > span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.luno-desktop-app .reply-composer-bar > button{flex-shrink:0}
+.luno-desktop-app .sticker-picker-popover{max-width:100%;box-sizing:border-box;overflow-x:hidden}
+.luno-desktop-app .sticker-cat-tabs{flex-wrap:wrap;gap:6px}
+.luno-desktop-app .attach-panel-popover .attach-panel-item{min-width:0;overflow:hidden}
+.luno-desktop-app .attach-panel-popover .attach-panel-item small{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 2px}
+.luno-desktop-app .lx-search input{border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important}
+.luno-desktop-app .lx-search input:focus-visible{outline:none!important}
+.luno-desktop-app .lx-composer .lx-composer-input{border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;outline:none!important;min-width:0;overflow-y:auto}
+.luno-desktop-app .lx-composer .lx-composer-input:focus-visible{outline:none!important}
 .luno-desktop-app .lx-composer { border-radius: 18px; background: var(--surface-input, #F2F4F3); border-color: transparent; }
 .luno-desktop-app .lx-composer:focus-within { background: var(--ln-surface); border-color: var(--ln-accent); }
 
@@ -1643,9 +1658,14 @@ html.ln-dialog-open body { overflow: hidden; }
   color: var(--ln-muted) !important;
 }
 .luno-desktop-app :is(.standard-modal-box, .modal-card, .fx-modal) :is(input:not([type='checkbox']):not([type='radio']):not([type='file']):not([type='range']), select, textarea) {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   min-height: 46px;
   padding: 11px 14px;
   border: 1px solid var(--ln-line);
+  border-style: solid;
   border-radius: 12px;
   background: var(--ln-surface);
   color: var(--ln-text);

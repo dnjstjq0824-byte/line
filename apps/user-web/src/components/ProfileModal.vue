@@ -226,8 +226,11 @@ async function toggleProfileEditor() {
 .ln-profile-scroll {
   position: relative;
   z-index: 2;
+  flex: 1 1 auto;
+  min-height: 0;
   margin-top: -46px;
   overflow-y: auto;
+  overflow-x: hidden;
   padding: 0 20px 22px;
 }
 .ln-profile-avatar-wrap {

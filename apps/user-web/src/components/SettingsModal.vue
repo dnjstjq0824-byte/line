@@ -733,6 +733,7 @@ onMounted(() => {
 .ln-small-note { font-size: 12px; margin: 0; }
 .ln-small-row { font-size: 12px; }
 .ln-passkey-list { display: flex; flex-direction: column; gap: 6px; }
+.ln-passkey-list .setting-toggle-row { gap: 8px; flex-wrap: wrap; }
 .ln-agent-key-form { display: flex; flex-direction: column; gap: 8px; }
 .ln-agent-scope-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .ln-agent-key-issue { min-height: 40px; }
@@ -745,6 +746,7 @@ onMounted(() => {
   background: var(--ln-accent-soft);
   border: 1px solid color-mix(in srgb, var(--ln-accent) 30%, transparent);
 }
+.ln-agent-key-reveal .flex-row { flex-wrap: wrap; align-items: center; gap: 8px; }
 .ln-agent-key-reveal small { font-size: 11.5px; color: var(--ln-text); font-weight: 600; }
 .ln-agent-key-code {
   flex: 1;
