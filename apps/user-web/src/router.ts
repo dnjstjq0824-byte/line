@@ -41,9 +41,10 @@ const routes: RouteRecordRaw[] = [
   { path: `/:lang(${langPattern})/download`, component: HomeView },
   { path: `/:alias(${aliasPattern})`, redirect: (to) => `/${SITE_LANG_ALIASES[String(to.params.alias)]}` },
   { path: '/login', component: AuthView },
-  // SPA deep-link & room routes (no language prefix on web.{domain})
+  // Deep-link, room & settings routes (no language prefix on web.{domain})
   { path: '/invite/:code', component: () => import('./views/MessengerView.vue') },
   { path: '/rooms/:roomId', component: () => import('./views/MessengerView.vue') },
+  { path: '/@:handle', component: () => import('./views/MessengerView.vue') },
   { path: '/settings', component: () => import('./views/MessengerView.vue') },
   // Code-split: the messenger shell loads only after auth, keeping the
   // first-paint bundle to the login view.
@@ -72,10 +73,16 @@ router.beforeEach(async (to) => {
     return `/${pickSiteLang()}`
   }
   if (typeof to.params.lang === 'string') return true
+  // Normalize uppercase/mixed-case /{LANG} paths (e.g. /KO or /En/features) to lowercase.
+  const firstSeg = to.path.split('/').filter(Boolean)[0] || ''
+  if (firstSeg && firstSeg !== firstSeg.toLowerCase() && (SITE_LANGS as readonly string[]).includes(firstSeg.toLowerCase())) {
+    const rest = to.path.split('/').filter(Boolean).slice(1).join('/')
+    return `/${firstSeg.toLowerCase()}${rest ? '/' + rest : ''}`
+  }
   // F19: no stored access token exists anymore; the guard resumes via one
   // silent cookie refresh (shared singleflight, so parallel guards cost one).
   if (to.path === '/login') return (await ensureSession()) ? '/chats' : true
-  if (to.path.startsWith('/invite/') || to.path.startsWith('/rooms/') || to.path === '/settings') {
+  if (to.path.startsWith('/invite/') || to.path.startsWith('/rooms/') || to.path.startsWith('/@') || to.path === '/settings') {
     if (!(await ensureSession())) return '/login'
     return true
   }

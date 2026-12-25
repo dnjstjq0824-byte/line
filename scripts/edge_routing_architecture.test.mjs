@@ -351,6 +351,43 @@ test('QA #8: web -> api CORS + credentials, ws.{domain}/v1/connect ticket auth, 
     assert.match(await sitemap.text(), /https:\/\/lunotalk\.com\/en\/account-deletion/);
     const llms = await mod.default.fetch(new Request('https://lunotalk.com/llms.txt'), env);
     assert.equal(llms.status, 200);
+
+    // Via lunotalk-proxy (workers.dev + X-Forwarded-Host): canonical, robots, sitemap, deep-link webOrigin & trailing-slash redirect stay on lunotalk.com (never leak workers.dev), and spoofed X-Forwarded-Host is ignored.
+    const proxiedRobots = await mod.default.fetch(
+      new Request('https://luno-messenger.dnjstjqppk.workers.dev/robots.txt', {
+        headers: { 'X-Forwarded-Host': 'web.lunotalk.com', 'X-Forwarded-Proto': 'https' },
+      }),
+      env,
+    );
+    assert.equal(proxiedRobots.status, 200);
+    assert.equal(proxiedRobots.headers.get('x-robots-tag'), 'noindex, nofollow');
+    assert.match(await proxiedRobots.text(), /Disallow: \/\n/);
+
+    const proxiedSitemap = await (await mod.default.fetch(
+      new Request('https://luno-messenger.dnjstjqppk.workers.dev/sitemap.xml', {
+        headers: { 'X-Forwarded-Host': 'lunotalk.com', 'X-Forwarded-Proto': 'https' },
+      }),
+      env,
+    )).text();
+    assert.match(proxiedSitemap, /https:\/\/lunotalk\.com\/en\/privacy/);
+    assert.doesNotMatch(proxiedSitemap, /workers\.dev/);
+
+    const proxiedAdminRedir = await mod.default.fetch(
+      new Request('https://luno-messenger.dnjstjqppk.workers.dev/admin', {
+        headers: { 'X-Forwarded-Host': 'lunotalk.com', 'X-Forwarded-Proto': 'https' },
+      }),
+      { ...env, STANDALONE_HOSTS: `luno-messenger.dnjstjqppk.workers.dev,${PROD_HOSTS}` },
+    );
+    assert.equal(proxiedAdminRedir.status, 301);
+    assert.equal(proxiedAdminRedir.headers.get('location'), 'https://lunotalk.com/admin/');
+
+    const spoofedSitemap = await (await mod.default.fetch(
+      new Request('https://luno-messenger.dnjstjqppk.workers.dev/sitemap.xml', {
+        headers: { 'X-Forwarded-Host': 'evil.example', 'X-Forwarded-Proto': 'https' },
+      }),
+      env,
+    )).text();
+    assert.doesNotMatch(spoofedSitemap, /evil\.example/);
   } finally {
     db.raw.close();
   }

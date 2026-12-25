@@ -193,7 +193,7 @@ function clearAllSearchKeywords() {
             @keydown.enter="emit('follow-oa', oa)"
             @keydown.space.prevent="emit('follow-oa', oa)"
           >
-            <span class="lx-avatar s44" :style="{ background: oa.color || '#4F7CFF' }"><LunoIcon name="shield" :size="20" /></span>
+            <span class="lx-avatar s44" :style="{ background: oa.color || 'var(--ln-accent)' }"><LunoIcon name="shield" :size="20" /></span>
             <span class="lx-row-main">
               <span class="lx-row-title">
                 <span class="lx-row-name">{{ oa.name }}</span>

@@ -95,14 +95,30 @@ export function isLocalHost(hostname) {
   return h === 'localhost' || h === '127.0.0.1' || h === '[::1]';
 }
 
-export function effectiveHostname(request) {
+export function effectiveHostname(request, env = null) {
   const url = new URL(request.url);
   const host = url.hostname.toLowerCase();
   if (host.endsWith('.workers.dev')) {
     const fwd = String(request.headers.get('X-Forwarded-Host') || '').split(',')[0].trim().toLowerCase().replace(/:\d+$/, '');
-    if (fwd && /^[a-z0-9.-]+$/.test(fwd)) return fwd;
+    if (fwd && /^[a-z0-9.-]+$/.test(fwd)) {
+      const configured = String((env && env.STANDALONE_HOSTS) || '')
+        .split(',').map((h) => h.trim().toLowerCase()).filter(Boolean);
+      const baseHost = String((env && env.PUBLIC_BASE_URL) || '').replace(/^https?:\/\//i, '').split('/')[0].trim().toLowerCase();
+      const apex = baseHost ? classifyHost(baseHost).apexDomain : '';
+      const fwdInfo = classifyHost(fwd);
+      if (configured.includes(fwd) || (apex && fwdInfo.apexDomain === apex) || fwd === 'lunotalk.com' || fwd.endsWith('.lunotalk.com')) {
+        return fwd;
+      }
+    }
   }
   return host;
+}
+
+export function effectiveOrigin(request, env = null) {
+  const url = new URL(request.url);
+  const host = effectiveHostname(request, env);
+  const proto = isLocalHost(host) && url.protocol === 'http:' ? 'http:' : 'https:';
+  return host === url.hostname.toLowerCase() ? url.origin : `${proto}//${host}`;
 }
 
 export function classifyHost(hostname) {
@@ -244,20 +260,24 @@ function detectClientPlatform(ua) {
   return 'desktop';
 }
 
-function webOriginFor(url, env) {
-  const { role, apexDomain } = classifyHost(url.hostname);
+function webOriginFor(request, env) {
+  const host = effectiveHostname(request, env);
+  const { role, apexDomain } = classifyHost(host);
   if (env && env.WEB_APP_ORIGIN) return String(env.WEB_APP_ORIGIN).replace(/\/+$/, '');
   if (role === 'apex' || role === 'www' || role === 'api' || role === 'ws' || role === 'cdn') {
     return `https://web.${apexDomain}`;
   }
-  return url.origin;
+  return effectiveOrigin(request, env);
 }
 
-function canonicalOriginFor(url, env) {
-  const { role, apexDomain } = classifyHost(url.hostname);
-  if (role === 'apex' || role === 'www') return `https://${apexDomain}`;
+function canonicalOriginFor(request, env) {
+  const host = effectiveHostname(request, env);
+  const { role, apexDomain } = classifyHost(host);
+  if (role === 'apex' || role === 'www' || role === 'web' || role === 'api' || role === 'ws' || role === 'cdn') {
+    return `https://${apexDomain}`;
+  }
   if (env && env.PUBLIC_BASE_URL) return String(env.PUBLIC_BASE_URL).replace(/\/+$/, '');
-  return url.origin;
+  return effectiveOrigin(request, env);
 }
 
 // ---------- .well-known handlers (strict 200 OK JSON, zero redirect) ----------
@@ -319,8 +339,7 @@ export function assetLinksResponse(env = {}) {
 // ---------- Crawler metadata (robots.txt, sitemap.xml, llms.txt) ----------
 
 export function robotsTxtResponse(request, env = {}) {
-  const url = new URL(request.url);
-  const { role } = classifyHost(url.hostname);
+  const { role } = classifyHost(effectiveHostname(request, env));
   if (role === 'web' || role === 'api' || role === 'ws' || role === 'cdn') {
     return new Response('User-agent: *\nDisallow: /\n', {
       status: 200,
@@ -331,7 +350,7 @@ export function robotsTxtResponse(request, env = {}) {
       },
     });
   }
-  const base = canonicalOriginFor(url, env);
+  const base = canonicalOriginFor(request, env);
   const body = [
     'User-agent: *',
     ...PRIMARY_LANDING_LANGS.map((l) => `Allow: /${l}/`),
@@ -351,8 +370,7 @@ export function robotsTxtResponse(request, env = {}) {
 }
 
 export function sitemapXmlResponse(request, env = {}) {
-  const url = new URL(request.url);
-  const base = canonicalOriginFor(url, env);
+  const base = canonicalOriginFor(request, env);
   const slugs = ['', 'features', 'download', 'privacy', 'terms', 'support', 'account-deletion'];
   const urls = [];
   for (const slug of slugs) {
@@ -388,8 +406,7 @@ export function sitemapXmlResponse(request, env = {}) {
 }
 
 export function llmsTxtResponse(request, env = {}) {
-  const url = new URL(request.url);
-  const base = canonicalOriginFor(url, env);
+  const base = canonicalOriginFor(request, env);
   const text = [
     '# LUNO Global Messenger',
     '',
@@ -565,8 +582,9 @@ export function renderInviteDeepLinkResponse(request, env, code, inviteMeta = nu
   const lang = resolveTargetLang(request, env);
   const ui = DEEPLINK_COPY[resolveCoreUiLang(lang)];
   const platform = detectClientPlatform(request.headers.get('User-Agent'));
-  const base = canonicalOriginFor(url, env);
-  const webOrigin = webOriginFor(url, env);
+  const base = canonicalOriginFor(request, env);
+  const webOrigin = webOriginFor(request, env);
+  const pageOrigin = effectiveOrigin(request, env);
   const roomTitle = (inviteMeta && inviteMeta.title) ? inviteMeta.title : ui.inviteDefaultTitle;
   const memberCount = (inviteMeta && Number(inviteMeta.memberCount) > 0) ? Number(inviteMeta.memberCount) : 0;
   const ogImage = (inviteMeta && inviteMeta.avatarUrl) ? inviteMeta.avatarUrl : `${base}/brand/luno-og-share.png`;
@@ -577,7 +595,7 @@ export function renderInviteDeepLinkResponse(request, env, code, inviteMeta = nu
     title: roomTitle,
     description: ui.inviteDesc(roomTitle, memberCount),
     ogImage,
-    pageUrl: `${url.origin}${url.pathname}`,
+    pageUrl: `${pageOrigin}${url.pathname}`,
     appSchemeUrl: `luno://app/invite/${encodeURIComponent(code)}`,
     webFallbackUrl: `${webOrigin}/invite/${encodeURIComponent(code)}`,
     androidUrl: `${base}/download`,
@@ -602,8 +620,9 @@ export function renderProfileDeepLinkResponse(request, env, handle, profileMeta 
   const lang = resolveTargetLang(request, env);
   const ui = DEEPLINK_COPY[resolveCoreUiLang(lang)];
   const platform = detectClientPlatform(request.headers.get('User-Agent'));
-  const base = canonicalOriginFor(url, env);
-  const webOrigin = webOriginFor(url, env);
+  const base = canonicalOriginFor(request, env);
+  const webOrigin = webOriginFor(request, env);
+  const pageOrigin = effectiveOrigin(request, env);
   const displayName = (profileMeta && profileMeta.displayName) ? profileMeta.displayName : `@${handle}`;
   const bio = (profileMeta && profileMeta.bio) ? profileMeta.bio : '';
   const ogImage = (profileMeta && profileMeta.avatarUrl) ? profileMeta.avatarUrl : `${base}/brand/luno-og-share.png`;
@@ -614,7 +633,7 @@ export function renderProfileDeepLinkResponse(request, env, handle, profileMeta 
     title: displayName,
     description: ui.profileDesc(displayName, bio),
     ogImage,
-    pageUrl: `${url.origin}${url.pathname}`,
+    pageUrl: `${pageOrigin}${url.pathname}`,
     appSchemeUrl: `luno://app/@${encodeURIComponent(handle)}`,
     webFallbackUrl: `${webOrigin}/@${encodeURIComponent(handle)}`,
     androidUrl: `${base}/download`,
@@ -692,8 +711,7 @@ const STORE_PAGE_COPY = {
 };
 
 export function renderStorePageResponse(request, env, lang, slug, legalVersions = {}) {
-  const url = new URL(request.url);
-  const base = canonicalOriginFor(url, env);
+  const base = canonicalOriginFor(request, env);
   const core = resolveCoreUiLang(lang);
   const c = STORE_PAGE_COPY[core];
   const canonicalUrl = `${base}/${lang}/${slug}`;
@@ -778,7 +796,7 @@ export function renderStorePageResponse(request, env, lang, slug, legalVersions 
 export async function handleMessengerEdgeRouting(request, env = {}, helpers = {}) {
   const url = new URL(request.url);
   const { pathname, search } = url;
-  const hostname = effectiveHostname(request);
+  const hostname = effectiveHostname(request, env);
   const method = request.method.toUpperCase();
   const isRead = method === 'GET' || method === 'HEAD';
   const { role, apexDomain } = classifyHost(hostname);

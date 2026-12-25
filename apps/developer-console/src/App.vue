@@ -89,11 +89,11 @@ async function registerMiniApp() {
 <template>
   <main class="page"><LunoThemeToggle class="ln-console-theme" />
     <nav style="display:flex;gap:12px;margin-bottom:18px;padding-bottom:12px;border-bottom:1px solid #e2e8f0;font-size:13px;align-items:center">
-      <a href="../" style="text-decoration:none;color:#315BCD;font-weight:700">{{ t('nav.home') }}</a>
+      <a href="../" style="text-decoration:none;color:var(--ln-accent);font-weight:700">{{ t('nav.home') }}</a>
       <span style="color:#ccc">|</span>
       <a href="../admin/" style="text-decoration:none;color:#334155;font-weight:600">{{ t('nav.admin') }}</a>
       <a href="../partner/" style="text-decoration:none;color:#334155;font-weight:600">{{ t('nav.partner') }}</a>
-      <a href="../developer/" style="text-decoration:none;color:#315BCD;font-weight:700">{{ t('nav.developer') }}</a>
+      <a href="../developer/" style="text-decoration:none;color:var(--ln-accent);font-weight:700">{{ t('nav.developer') }}</a>
       <a href="../creator/" style="text-decoration:none;color:#334155;font-weight:600">{{ t('nav.creator') }}</a>
       <a href="../ads/" style="text-decoration:none;color:#334155;font-weight:600">{{ t('nav.ads') }}</a>
       <button @click="toggleLocale" style="margin-left:auto;padding:4px 8px;font-size:12px">{{ t('nav.lang') }}</button>

@@ -2562,7 +2562,7 @@ async function withSecurityHeaders(request, res) {
   try {
     const parsed = new URL(request.url);
     const path = parsed.pathname;
-    const { role } = classifyHost(parsed.hostname);
+    const { role } = classifyHost(effectiveHostname(request, typeof CURRENT_ENV !== 'undefined' ? CURRENT_ENV : null));
     if ((role === 'web' || role === 'api' || role === 'ws' || role === 'cdn') && !headers.has('X-Robots-Tag')) {
       headers.set('X-Robots-Tag', 'noindex, nofollow');
     }
@@ -2600,6 +2600,7 @@ import {
   handleMessengerEdgeRouting,
   classifyHost,
   effectiveHostname,
+  effectiveOrigin,
   rootDomainForCookie,
   resolveTargetLang,
   resolveRequestLocale,
@@ -8033,7 +8034,7 @@ function gatewayOriginFor(request, env) {
 const workerCore = {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
-    const hostInfo = classifyHost(url.hostname);
+    const hostInfo = classifyHost(effectiveHostname(request, env));
     // Support both /api/v1/* and api.{domain}/v1/* versioned API prefix.
     const apiPath = url.pathname.startsWith('/api/v1/')
       ? url.pathname.slice('/api/v1/'.length)
@@ -9912,7 +9913,7 @@ const workerCore = {
     // Sub-console route redirects
     for (const sub of ['admin', 'partner', 'developer', 'creator', 'ads']) {
       if (url.pathname === `/${sub}`) {
-        return Response.redirect(`${url.origin}/${sub}/`, 301);
+        return Response.redirect(`${effectiveOrigin(request, env)}/${sub}/`, 301);
       }
     }
 

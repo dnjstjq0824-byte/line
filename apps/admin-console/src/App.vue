@@ -265,9 +265,9 @@ async function setKill(stopped: boolean) {
 <template>
   <div class="page">
     <nav style="display:flex;gap:12px;margin-bottom:18px;padding:10px 14px;background:#fff;border-radius:10px;font-size:13px;align-items:center;border:1px solid #e0e8ee">
-      <a href="../" style="text-decoration:none;color:#315BCD;font-weight:700">{{ t('nav.home') }}</a>
+      <a href="../" style="text-decoration:none;color:var(--ln-accent);font-weight:700">{{ t('nav.home') }}</a>
       <span style="color:#ccc">|</span>
-      <a href="../admin/" style="text-decoration:none;color:#315BCD;font-weight:700">{{ t('nav.admin') }}</a>
+      <a href="../admin/" style="text-decoration:none;color:var(--ln-accent);font-weight:700">{{ t('nav.admin') }}</a>
       <a href="../partner/" style="text-decoration:none;color:#334155;font-weight:600">{{ t('nav.partner') }}</a>
       <a href="../developer/" style="text-decoration:none;color:#334155;font-weight:600">{{ t('nav.developer') }}</a>
       <a href="../creator/" style="text-decoration:none;color:#334155;font-weight:600">{{ t('nav.creator') }}</a>

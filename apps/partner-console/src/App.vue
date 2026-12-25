@@ -269,10 +269,10 @@ async function createCoupon() {
 <template>
   <div class="wrap page">
     <nav style="display:flex;gap:12px;margin-bottom:18px;padding:10px 14px;background:#fff;border-radius:10px;font-size:13px;align-items:center;border:1px solid #e0e8ee">
-      <a href="../" style="text-decoration:none;color:#315BCD;font-weight:700">{{ t('nav.home') }}</a>
+      <a href="../" style="text-decoration:none;color:var(--ln-accent);font-weight:700">{{ t('nav.home') }}</a>
       <span style="color:#ccc">|</span>
       <a href="../admin/" style="text-decoration:none;color:#334155;font-weight:600">{{ t('nav.admin') }}</a>
-      <a href="../partner/" style="text-decoration:none;color:#315BCD;font-weight:700">{{ t('nav.partner') }}</a>
+      <a href="../partner/" style="text-decoration:none;color:var(--ln-accent);font-weight:700">{{ t('nav.partner') }}</a>
       <a href="../developer/" style="text-decoration:none;color:#334155;font-weight:600">{{ t('nav.developer') }}</a>
       <a href="../creator/" style="text-decoration:none;color:#334155;font-weight:600">{{ t('nav.creator') }}</a>
       <a href="../ads/" style="text-decoration:none;color:#334155;font-weight:600">{{ t('nav.ads') }}</a>
@@ -342,7 +342,7 @@ async function createCoupon() {
         <div v-if="activeTab === 'richmenu'" class="tool-content">
           <div style="display:flex;justify-content:space-between;align-items:center">
             <h3>{{ t('partner.rmTitle') }}</h3>
-            <button @click="saveRichMenu" :disabled="accountLoading || !accountReady" style="background:#4F7CFF;font-weight:700">{{ t('partner.rmSave') }}</button>
+            <button @click="saveRichMenu" :disabled="accountLoading || !accountReady" style="background:var(--ln-accent);font-weight:700">{{ t('partner.rmSave') }}</button>
           </div>
           <p class="muted">{{ t('partner.rmDesc') }}</p>
 
@@ -423,7 +423,7 @@ async function createCoupon() {
               <label style="font-size:12px;font-weight:600">{{ t('partner.replyLabel') }}</label>
               <textarea v-model="newBotReply" rows="3" :placeholder="t('partner.replyPh')" style="width:100%;box-sizing:border-box;padding:8px;border-radius:8px;border:1px solid #cad5e2"></textarea>
             </div>
-            <button @click="createBotRule" style="background:#315BCD;font-weight:600">{{ t('partner.addRule') }}</button>
+            <button @click="createBotRule" style="background:var(--ln-accent);font-weight:600">{{ t('partner.addRule') }}</button>
           </div>
 
           <!-- Rules List -->
@@ -518,13 +518,13 @@ small{color:#6a798b}
 .rich-menu-preview.grid_1x3{grid-template-columns:repeat(3,1fr);grid-template-rows:80px}
 .preview-tile{background:#334155;color:#fff;border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;position:relative;border:2px solid transparent;transition:all .15s}
 .preview-tile:hover{background:#475569}
-.preview-tile.tile-active{border-color:#4F7CFF;background:#1e3a5f}
+.preview-tile.tile-active{border-color:var(--ln-accent);background:#123322}
 .tile-icon{font-size:20px;margin-bottom:2px}
 .tile-label{font-size:12px;font-weight:600}
 .tile-type-badge{position:absolute;top:4px;right:4px;font-size:9px;background:rgba(0,0,0,0.4);padding:2px 4px;border-radius:4px;color:#94a3b8}
 
 .tile-editor{background:#f8fafc;padding:14px;border-radius:8px;border:1px solid #e2e8f0;margin-top:14px}
-.btn-selected{background:#315BCD!important;color:#fff!important}
+.btn-selected{background:var(--ln-accent)!important;color:var(--ln-on-accent,#fff)!important}
 .rule-card{display:flex;justify-content:space-between;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:12px;margin:8px 0}
 .badge{background:#e0e7ff;color:#3730a3;font-size:11px;font-weight:600;padding:2px 8px;border-radius:12px}
 

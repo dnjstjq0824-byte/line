@@ -136,7 +136,7 @@ const showListMenu = ref(false)
         @keydown.space.prevent="emit('select', c.id)"
         @contextmenu.prevent="emit('chat-menu', $event, c)"
       >
-        <span class="lx-avatar s48" :class="{ group: c.kind === 'group' }" :style="{ background: c.kind === 'group' ? 'var(--ln-info)' : c.official ? '#4F7CFF' : 'var(--ln-accent)' }">
+        <span class="lx-avatar s48" :class="{ group: c.kind === 'group' }" :style="{ background: c.kind === 'group' ? 'var(--ln-info)' : 'var(--ln-accent)' }">
           <LunoIcon v-if="c.official" name="shield" :size="22" />
           <span v-else>{{ initialOf(c.title, 'L') }}</span>
           <img v-if="!c.official && rowPhoto(c)" :src="rowPhoto(c)" alt="" class="ln-profile-photo" @error="hideBroken" />

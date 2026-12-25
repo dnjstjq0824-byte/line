@@ -21,6 +21,15 @@ export default {
     const country = request.cf && request.cf.country;
     if (country) forwarded.headers.set('X-Luno-Country', String(country));
     else forwarded.headers.delete('X-Luno-Country');
-    return fetch(forwarded, { redirect: 'manual' });
+    const res = await fetch(forwarded, { redirect: 'manual' });
+    if (res.status >= 300 && res.status < 400) {
+      const loc = res.headers.get('Location');
+      if (loc && loc.startsWith(UPSTREAM)) {
+        const headers = new Headers(res.headers);
+        headers.set('Location', `https://${url.hostname}${loc.slice(UPSTREAM.length)}`);
+        return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
+      }
+    }
+    return res;
   },
 };

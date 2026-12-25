@@ -398,7 +398,7 @@ const PHOTO_EFFECT_FILTER: Record<string, string> = { none: 'none', gray: 'grays
       <button type="button" class="lx-icon-btn lx-back" :title="t('mvGoBack')" :aria-label="t('mvGoBack')" @click="emit('back')">
         <LunoIcon name="back" :size="20" />
       </button>
-      <span class="lx-avatar s36" :style="{ background: selectedChat.kind === 'group' ? 'var(--ln-info)' : selectedChat.official ? '#4F7CFF' : 'var(--ln-accent)' }">
+      <span class="lx-avatar s36" :style="{ background: selectedChat.kind === 'group' ? 'var(--ln-info)' : 'var(--ln-accent)' }">
         <span>{{ selectedChat.official ? 'L' : initialOf(selectedChat.title, 'L') }}</span>
         <img v-if="!selectedChat.official && roomPhoto" :src="roomPhoto" alt="" class="ln-profile-photo" @error="hideBrokenPhoto" />
       </span>
@@ -594,7 +594,7 @@ const PHOTO_EFFECT_FILTER: Record<string, string> = { none: 'none', gray: 'grays
             :data-message-id="msg.id"
             :class="{ 'searched-flash': flashedMessageId === msg.id }"
           >
-            <div class="pc-avatar circle-34 other-avatar luno-official-avatar" style="background: #4F7CFF; color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 11px;">
+            <div class="pc-avatar circle-34 other-avatar luno-official-avatar" style="background: var(--ln-accent, #058237); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 11px;">
               LUNO
             </div>
             <div class="pc-security-card-container">

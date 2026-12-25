@@ -1096,8 +1096,8 @@ import { activeTheme, darkMode, error, note, t } from './store/session'
   border-radius: 12px;
 }
 .btn-translate-switch.active {
-  background: #315BCD;
-  color: #ffffff;
+  background: var(--ln-accent, #058237);
+  color: var(--ln-on-accent, #ffffff);
 }
 .translate-lang-select {
   font-size: 11px;
@@ -1115,9 +1115,9 @@ import { activeTheme, darkMode, error, note, t } from './store/session'
 .luno-ai-translation-box {
   margin-top: 6px;
   padding: 6px 10px;
-  background: rgba(79, 124, 255, 0.08);
+  background: var(--ln-accent-soft, #e6f7ec);
   border-radius: 8px;
-  border-left: 3px solid #315BCD;
+  border-left: 3px solid var(--ln-accent, #058237);
   font-size: 12px;
 }
 .pc-msg-row.mine .luno-ai-translation-box {
@@ -1134,7 +1134,7 @@ import { activeTheme, darkMode, error, note, t } from './store/session'
 .badge-engine {
   font-size: 9px;
   font-weight: 700;
-  color: #315BCD;
+  color: var(--ln-accent, #058237);
 }
 .pc-msg-row.mine .badge-engine {
   color: #ffffff;
@@ -1211,8 +1211,8 @@ import { activeTheme, darkMode, error, note, t } from './store/session'
 }
 .badge-engine-mini {
   margin-left: auto;
-  background: #315BCD;
-  color: #ffffff;
+  background: var(--ln-accent, #058237);
+  color: var(--ln-on-accent, #ffffff);
   padding: 1px 6px;
   border-radius: 10px;
   font-size: 9px;
@@ -1700,7 +1700,7 @@ import { activeTheme, darkMode, error, note, t } from './store/session'
 .pc-modal-card { background: #ffffff; border-radius: 14px; }
 .avatar-circle { border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #ffffff; font-weight: 700; flex-shrink: 0; }
 .lg { width: 72px; height: 72px; font-size: 26px; }
-.xl { width: 84px; height: 84px; font-size: 30px; background: #315BCD; border: 3px solid #ffffff; }
+.xl { width: 84px; height: 84px; font-size: 30px; background: var(--ln-accent, #058237); border: 3px solid #ffffff; }
 .call-type-status { font-size: 13px; color: #cbd5e1; margin: 4px 0 10px; }
 .timer-active { color: #4ade80; font-weight: 700; font-variant-numeric: tabular-nums; }
 .caption-stream { margin-top: 4px; }

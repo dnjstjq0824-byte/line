@@ -275,14 +275,50 @@ function switchNav(nav: NavItem) {
 const route = useRoute()
 const router = useRouter()
 function applyRouteNav() {
+  if (route.path === '/settings') {
+    showSettingsModal.value = true
+    return
+  }
   const nav = route.params.nav
   if (typeof nav === 'string' && nav !== activeNav.value && (NAV_PATHS as readonly string[]).includes(nav)) {
     switchNav(nav as NavItem)
   }
 }
-watch(() => route.params.nav, () => applyRouteNav())
+async function handleDeepLinkEntry() {
+  const code = typeof route.params.code === 'string' ? route.params.code.trim() : ''
+  const roomId = typeof route.params.roomId === 'string' ? route.params.roomId.trim() : ''
+  const handle = typeof route.params.handle === 'string' ? route.params.handle.trim().replace(/^@/, '') : ''
+  if (code) {
+    await wrap(async () => {
+      const joined = await api<Chat>('/api/v1/conversations/join', 'POST', { token: code })
+      await loadChats()
+      activeNav.value = 'chats'
+      await selectChat(joined.id)
+      note.value = t('gsJoined')
+    })
+    void router.replace('/chats')
+    return
+  }
+  if (roomId) {
+    activeNav.value = 'chats'
+    await selectChat(roomId)
+    return
+  }
+  if (handle) {
+    await wrap(async () => {
+      const res = await api<{ users: User[] }>(`/api/v1/users?q=${encodeURIComponent(handle)}`)
+      const matched = (res.users || []).find((u) => (u.handle || '').toLowerCase() === handle.toLowerCase()) || res.users?.[0]
+      if (matched) activeProfileUser.value = matched
+    })
+    return
+  }
+  if (route.path === '/settings') {
+    showSettingsModal.value = true
+  }
+}
+watch(() => route.fullPath, () => applyRouteNav())
 watch(activeNav, (nav) => {
-  if ((NAV_PATHS as readonly string[]).includes(nav) && route.path !== '/' + nav) {
+  if ((NAV_PATHS as readonly string[]).includes(nav) && route.path !== '/' + nav && !route.params.code && !route.params.roomId && !route.params.handle && route.path !== '/settings') {
     void router.push('/' + nav)
   }
 })
@@ -1270,6 +1306,7 @@ onMounted(async () => {
     try {
       if (!currentUser.value) currentUser.value = await api<User>('/api/v1/me')
       await loadInitialData()
+      await handleDeepLinkEntry()
       // After the token is restored: firing earlier sends this request
       // without auth and logs a 401 on every screen load.
       void ensureTranslateLanguages()
