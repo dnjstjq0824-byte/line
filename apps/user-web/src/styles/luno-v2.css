@@ -167,7 +167,8 @@ ul, ol {list-style:none;margin:0;padding:0}
 }
 .luno-desktop-app :is(button,input,select,textarea){font-family:var(--ln-font)}
 .luno-desktop-app :is(button,a,input,textarea,select):focus-visible{outline:3px solid var(--ln-accent);outline-offset:3px}
-.luno-desktop-app :is(input,textarea,select){color:var(--ln-text)!important;background:var(--ln-bg)!important;border:1px solid var(--ln-line);border-color:var(--ln-line)!important;border-radius:12px!important;box-shadow:none}
+.luno-desktop-app :is(input,textarea,select){color:var(--ln-text)!important;background:var(--ln-bg)!important;border:1px solid var(--ln-line)!important;border-radius:12px!important;box-sizing:border-box;box-shadow:none}
+.luno-desktop-app :is(input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]),textarea){-webkit-appearance:none;appearance:none}
 .luno-desktop-app :is(input[type=checkbox],input[type=radio]){border:0!important;background:transparent!important;accent-color:var(--ln-accent)}
 .luno-desktop-app :is(h1,h2,h3){letter-spacing:-.5px;color:var(--ln-text)}
 .luno-desktop-app :is(.muted,.empty-muted,.modal-subtext,.user-handle,.profile-preview-bio){color:var(--ln-muted)!important}
@@ -236,9 +237,10 @@ ul, ol {list-style:none;margin:0;padding:0}
 .luno-desktop-app .ln-profile-editor{order:-1}
 .luno-desktop-app .ln-section-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:20px}
 .luno-desktop-app .ln-section-heading span,.luno-desktop-app .ln-profile-hint{color:var(--ln-muted);font-size:12px;line-height:1.6}
-.luno-desktop-app .ln-profile-fields{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.luno-desktop-app .ln-profile-fields{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
 .luno-desktop-app .ln-profile-fields label{display:flex;flex-direction:column;gap:8px;font-size:13px;font-weight:600;min-width:0;color:var(--ln-text)}
-.luno-desktop-app .ln-profile-fields :is(input,textarea){width:100%;min-width:0;box-sizing:border-box;font:inherit;font-weight:400;line-height:1.6;padding:12px 14px;border:1px solid var(--ln-line)!important;border-radius:12px;background:var(--surface-input, var(--ln-bg))!important;box-shadow:none!important;outline:none;resize:vertical;transition:border-color .15s ease,background .15s ease}
+.luno-desktop-app .ln-profile-fields :is(input,textarea){display:block;width:100%;max-width:100%;min-width:0;box-sizing:border-box;font:inherit;font-weight:400;line-height:1.5;padding:11px 14px;border:1px solid var(--ln-line)!important;border-style:solid!important;border-radius:12px!important;background:var(--surface-input, var(--ln-bg))!important;box-shadow:none!important;-webkit-appearance:none;appearance:none;outline:none;transition:border-color .15s ease,background .15s ease}
+.luno-desktop-app .ln-profile-fields textarea{resize:vertical}
 .luno-desktop-app .ln-profile-fields :is(input,textarea):focus{border-color:var(--ln-accent)!important;background:var(--ln-surface)!important;box-shadow:0 0 0 3px color-mix(in srgb, var(--ln-accent) 16%, transparent)!important}
 .luno-desktop-app .ln-profile-bio{grid-column:1/-1}
 .luno-desktop-app .ln-profile-hint{margin:12px 0 16px}
@@ -261,6 +263,7 @@ ul, ol {list-style:none;margin:0;padding:0}
 .luno-desktop-app .profile-body-center h2{font-size:26px!important;font-weight:650;margin:0 0 8px}
 .luno-desktop-app .user-status-text{color:var(--ln-muted)!important;font-size:14px!important;line-height:1.7;overflow-wrap:anywhere}
 .luno-desktop-app .profile-actions-footer{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px!important;padding:0 24px 24px!important}
+.luno-desktop-app .profile-actions-footer.ln-profile-actions{display:flex!important;justify-content:center;gap:14px!important;padding:14px 0 6px!important}
 .luno-desktop-app .btn-profile-action{padding:14px!important;font-size:13px!important}
 .luno-desktop-app .pc-profile-preview-card{padding:40px!important;border:1px solid var(--ln-line);border-radius:24px;background:var(--ln-surface)!important;max-width:480px!important}
 .luno-desktop-app .profile-preview-avatar{border-radius:28px!important;box-shadow:none!important;border:6px solid var(--ln-surface)}
