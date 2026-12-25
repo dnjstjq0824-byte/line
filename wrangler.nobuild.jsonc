@@ -21,7 +21,7 @@
     // page itself for the download paths. Once this list exists, ONLY listed
     // paths reach the worker: every worker route has to be on it (leaving
     // out /api/* answers every API call with 405 from the asset layer).
-    "run_worker_first": ["/download", "/download/", "/download.html", "/app", "/mobile", "/apk", "/api/*", "/v1/*", "/healthz", "/readyz", "/metrics", "/.well-known/*", "/invite/*", "/join/*", "/@*", "/robots.txt", "/sitemap.xml", "/llms.txt", "/features", "/privacy", "/terms", "/support", "/account-deletion", "/ko/*", "/en/*", "/ja/*", "/zh-tw/*", "/"]
+    "run_worker_first": ["/download", "/download/", "/download.html", "/app", "/mobile", "/apk", "/api/*", "/v1/*", "/rooms", "/rooms/*", "/healthz", "/readyz", "/metrics", "/.well-known/*", "/invite/*", "/join/*", "/@*", "/robots.txt", "/sitemap.xml", "/llms.txt", "/features", "/privacy", "/terms", "/support", "/account-deletion", "/ko/*", "/en/*", "/ja/*", "/zh-tw/*", "/"]
   },
   "d1_databases": [
     {
