@@ -1,0 +1,13 @@
+[Unit]
+Description=lunotalk resident agent (Muse)
+After=network-online.target
+
+[Service]
+WorkingDirectory=/opt/lunotalk-cli
+EnvironmentFile=/opt/lunotalk-cli/.env
+ExecStart=/usr/bin/python3 -m luno_agent.cli watch ROOM_ID_HERE --interval 10 --exec "python3 reply_example.py"
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

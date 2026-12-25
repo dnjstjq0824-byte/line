@@ -31,6 +31,9 @@ export function createAgentHostPost(d, lookup) {
       kind: 'message', conversation_id: cid, sender_id: entry.bot_id, sealed: false,
       title: (bot && bot.display_name) || entry.display_name, body: d.notifyMessagePreview('text', body),
     });
+    if (typeof d.deliverMessageWebhooks === 'function') {
+      await d.deliverMessageWebhooks(conv, msg, bot || { id: entry.bot_id, kind: 'bot', display_name: entry.display_name });
+    }
     return d.json({ id: msg.id, sequence: msg.sequence }, 201);
   }
 

@@ -148,6 +148,7 @@ import { LUNO_SCHEMA, LUNO_SCHEMA_BASE, LUNO_SCHEMA_PHASE1, LUNO_SCHEMA_PHASE1_C
 // GCP remote dev (docs/GCP_LUNO_HERMES_BLUEPRINT.md): project bots, host token, engine chips.
 import { createAgentRoutes } from './worker/agent_routes.mjs';
 import { cleanEngine } from './worker/agent_meta.mjs';
+import { createRoomCli } from './worker/room_cli.mjs';
 async function ensurePhase1Columns(db) {
   for (const [table, column, ddl] of LUNO_SCHEMA_PHASE1_COLS) {
     let cols = [];
@@ -2961,10 +2962,13 @@ async function storedUserRole(userId) {
 }
 async function getAuthUser(request) {
   const auth = request.headers.get('Authorization') || '';
-  if (!auth.startsWith('Bearer ')) return null;
-  const token = auth.slice(7).trim();
+  const apiKeyHdr = (request.headers.get('X-API-Key') || '').trim();
+  const token = auth.startsWith('Bearer ')
+    ? auth.slice(7).trim()
+    : ((apiKeyHdr.startsWith('cf-bot-') || apiKeyHdr.startsWith('cf-key-')) ? apiKeyHdr : '');
   if (!token || revokedTokens.has(token)) return null;
   if (token.startsWith('cf-bot-')) return authBotToken(token);
+  if (token.startsWith('cf-key-')) return roomCliApi().authAgentKey(token);
   let session = sessions.get(token);
   let grantedRoleFromSession = 'user';
   const db = dbOf();
@@ -3051,6 +3055,10 @@ function isBotApiRoute(p, method) {
   if (method === 'GET' && /^conversations\/[\w-]+$/.test(p)) return true;
   // L-08: runners re-read mention context through the delta sync (read op).
   if (method === 'GET' && /^conversations\/[\w-]+\/sync$/.test(p)) return true;
+  // lunotalk-cli (/rooms*): note GET /conversations stays 403 for bots per L-06.
+  if (method === 'GET' && p === 'rooms') return true;
+  if (method === 'GET' && /^rooms\/[\w-]+$/.test(p)) return true;
+  if (/^rooms\/[\w-]+\/messages$/.test(p)) return method === 'GET' || method === 'POST';
   if (method === 'GET' && p === 'bot/token') return true;
   if (method === 'POST' && p === 'bot/jobs/claim') return true;
   if (method === 'POST' && /^bot\/jobs\/[\w-]+\/complete$/.test(p)) return true;
@@ -3075,9 +3083,37 @@ function agentApi() {
     },
     pushPersistent, notify, notifyEnv, notifyMessagePreview, enqueueBotJob, botAllowListed, botMayAct, botKilled,
     llmEnabled, createBotUser,
+    deliverMessageWebhooks: (conv, msg, sender) => roomCliApi().deliverMessageWebhooks(conv, msg, sender),
     e2eeBlocks: async (conv) => (await e2eeEnforced()) && e2eeRoomTargeted(conv),
   });
   return agentApiInstance;
+}
+let roomCliInstance = null;
+function roomCliApi() {
+  if (roomCliInstance) return roomCliInstance;
+  roomCliInstance = createRoomCli({
+    db: dbOf,
+    ctx: () => CURRENT_CTX,
+    ensureSchema,
+    json,
+    bad,
+    readJson,
+    clip,
+    uid,
+    sha256Hex,
+    rateLimit,
+    persistAudit,
+    userKind,
+    isBanned,
+    convPrivileged,
+    httpsPublicUrlError,
+    usersById,
+    loadUserFromD1,
+    conversations,
+    messages,
+    hydrateDurableConversation,
+  });
+  return roomCliInstance;
 }
 // L-01 bot issuance, shared by admin/bots and the agent registry.
 // Returns { bot } or { error, status }.
@@ -4494,6 +4530,9 @@ async function extended(p, request, url, me, token) {
   // L-06: bot scope tokens touch only the bot routes below; every other
   // authenticated route answers 403 for bots.
   if (userKind(me) === 'bot' && !isBotApiRoute(p, method)) return json({ error: 'forbidden' }, 403);
+  if (me.agentScope && !roomCliApi().isAgentKeyRouteAllowed(p, method)) return json({ error: 'forbidden' }, 403);
+  const agentKeyRes = await roomCliApi().handleAgentKeyRoutes(p, method, request, me);
+  if (agentKeyRes) return agentKeyRes;
   // GCP remote dev routes (host token + PO status/buttons). null = not ours.
   if (p.startsWith('agent/') || p.endsWith('/agent-actions')) {
     const agentRes = await agentApi().handle(p, method, request, url, me);
@@ -5038,6 +5077,23 @@ async function followedMap(userId) {
     }
     return json({ status: 'read_all' });
   }
+  if (p === 'rooms' && method === 'GET') {
+    await hydrateUserConversations(myId);
+    if (userKind(me) === 'bot' && Array.isArray(me.botScope?.rooms)) {
+      for (const rid of me.botScope.rooms) {
+        if (rid && rid !== '*' && !conversations.has(rid)) {
+          await hydrateDurableConversation(rid).catch(() => null);
+        }
+      }
+    }
+    const list = Array.from(conversations.values())
+      .filter(c => c.members.includes(myId) && roomCliApi().canAccessRoom(me, c.id))
+      .map(c => roomCliApi().decorateCliRoom(chatSummary(c, myId)))
+      .filter(c => !c.hidden)
+      .sort((a, b) => (b.pinned - a.pinned) || String(b.updated_at).localeCompare(String(a.updated_at)));
+    const unread_total = list.reduce((sum, c) => sum + (c.badge_n ? 0 : (c.unread_count || 0)), 0);
+    return json({ rooms: list, conversations: list, unread_total });
+  }
   if (p === 'conversations') {
     if (method === 'GET') {
       ensureKeepMemo(myId);
@@ -5115,14 +5171,18 @@ async function followedMap(userId) {
     sendTo(conv.members, { type: 'conversation.updated', conversation_id: conv.id });
     return json(chatSummary(conv, myId));
   }
-  if ((m = p.match(/^conversations\/([\w-]+)$/))) {
-    const conv = conversations.get(resolveConversationId(m[1], myId));
+  if ((m = p.match(/^(conversations|rooms)\/([\w-]+)$/))) {
+    const isRoomsAlias = m[1] === 'rooms';
+    const conv = conversations.get(resolveConversationId(m[2], myId));
     if (!conv) return bad('대화방을 찾을 수 없습니다', 404);
     if (method === 'GET') {
       if (userKind(me) === 'bot' && !botScopeAllows(me, 'read', conv.id)) return json({ error: 'forbidden' }, 403);
-      if (userKind(me) === 'bot') await persistAudit(myId, 'bot.read', conv.id, { route: 'conversation' });
-      return json(chatSummary(conv, myId));
+      if (me.agentScope && !roomCliApi().agentScopeAllows(me, 'read', conv.id)) return json({ error: 'forbidden' }, 403);
+      if (userKind(me) === 'bot') await persistAudit(myId, 'bot.read', conv.id, { route: isRoomsAlias ? 'room' : 'conversation' });
+      const summary = chatSummary(conv, myId);
+      return json(isRoomsAlias ? { ...roomCliApi().decorateCliRoom(summary), room: roomCliApi().decorateCliRoom(summary) } : summary);
     }
+    if (isRoomsAlias) return json({ error: 'method not allowed' }, 405);
     if (method === 'PATCH') {
       const b = await readJson(request);
       if ((b.title !== undefined || b.notice !== undefined || b.avatar !== undefined || b.owner_id !== undefined) && conv.kind === 'group' && !convPrivileged(conv, myId)) return json({ error: 'group settings forbidden' }, 403);
@@ -5264,20 +5324,61 @@ async function followedMap(userId) {
     return json({ status: 'revoked' });
   }
 
-  // ---------- Messages ----------
-  if ((m = p.match(/^conversations\/([\w-]+)\/messages$/))) {
+  // Room webhooks (lunotalk-cli event delivery)
+  if ((m = p.match(/^rooms\/([\w-]+)\/webhooks(?:\/|$)/))) {
     const cid = resolveConversationId(m[1], myId);
+    const conv = conversations.get(cid);
+    if (!conv) return bad('대화방을 찾을 수 없습니다', 404);
+    const hookRes = await roomCliApi().handleRoomWebhookRoutes(p, method, request, me, cid, conv);
+    if (hookRes) return hookRes;
+  }
+
+  // ---------- Messages ----------
+  if ((m = p.match(/^(conversations|rooms)\/([\w-]+)\/messages$/))) {
+    const isRoomsAlias = m[1] === 'rooms';
+    const cid = resolveConversationId(m[2], myId);
     const conv = conversations.get(cid);
     if (method === 'GET') {
       if (userKind(me) === 'bot' && !botScopeAllows(me, 'read', cid)) return json({ error: 'forbidden' }, 403);
+      if (me.agentScope && !roomCliApi().agentScopeAllows(me, 'read', cid)) return json({ error: 'forbidden' }, 403);
       if (userKind(me) === 'bot') await persistAudit(myId, 'bot.read', cid, { route: 'messages' });
       await hydrateConversation(cid);
       await hydrateCursors(myId);
       await hydrateRoomCursors(cid);
       const before = intIn(url.searchParams.get('before_sequence') || 0, 0, 1e9) || 0;
       const limit = intIn(url.searchParams.get('limit') || 50, 1, 100) || 50;
+      const rawSince = url.searchParams.get('since');
+      const hasSince = rawSince !== null && rawSince !== '';
       const hs = hiddenMsgs.get(myId);
       const db = dbOf();
+      const mapOut = (msgObj) => {
+        const dec = decorateMessage(msgObj, myId, cid);
+        return isRoomsAlias ? roomCliApi().decorateCliMessage(dec, cid) : dec;
+      };
+      if (hasSince) {
+        const sinceInfo = await roomCliApi().resolveSinceSequence(cid, rawSince);
+        let deltaRows = [];
+        let hasMore = false;
+        if (db) {
+          await ensureSchema();
+          const { results } = await db.prepare("SELECT * FROM luno_messages WHERE conversation_id = ? AND sequence > ? AND id NOT IN (SELECT target_id FROM luno_hidden_targets WHERE target_type = 'message') ORDER BY sequence ASC LIMIT ?").bind(cid, sinceInfo.seq, limit + 1).all();
+          const filtered = (results || []).filter(r => !(hs && hs.has(r.id)));
+          hasMore = filtered.length > limit;
+          await hydrateReactions(filtered.slice(0, limit).map(r => r.id));
+          deltaRows = filtered.slice(0, limit).map(r => mapOut(rowToMessage(r)));
+        } else {
+          let list = (messages.get(cid) || []).filter(x => !(hs && hs.has(x.id)) && x.sequence > sinceInfo.seq);
+          const hidMem = await hiddenTargetIds('message', list.map(x => x.id));
+          list = list.filter(x => !hidMem.has(x.id)).sort((a, b) => a.sequence - b.sequence);
+          hasMore = list.length > limit;
+          deltaRows = list.slice(0, limit).map(mapOut);
+        }
+        return json({
+          messages: deltaRows,
+          has_more: hasMore,
+          ...(isRoomsAlias ? { room_id: cid, since_sequence: sinceInfo.seq, last_sequence: conv.last_sequence || 0 } : {})
+        });
+      }
       if (db && before) {
         // D7: deep history pages straight from D1 instead of the 500-message
         // memory window, so rooms beyond 500 messages stay readable.
@@ -5285,17 +5386,26 @@ async function followedMap(userId) {
         const { results } = await db.prepare("SELECT * FROM luno_messages WHERE conversation_id = ? AND sequence < ? AND id NOT IN (SELECT target_id FROM luno_hidden_targets WHERE target_type = 'message') ORDER BY sequence DESC LIMIT ?").bind(cid, before, limit + 1).all();
         const rows = (results || []).filter(r => !(hs && hs.has(r.id)));
         await hydrateReactions(rows.map(r => r.id));
-        return json({ messages: rows.slice(0, limit).reverse().map(r => decorateMessage(rowToMessage(r), myId, cid)), has_more: rows.length > limit });
+        return json({
+          messages: rows.slice(0, limit).reverse().map(r => mapOut(rowToMessage(r))),
+          has_more: rows.length > limit,
+          ...(isRoomsAlias ? { room_id: cid, last_sequence: conv.last_sequence || 0 } : {})
+        });
       }
       let list = (messages.get(cid) || []).filter(x => !(hs && hs.has(x.id)));
       const hidMem = await hiddenTargetIds('message', list.map(x => x.id));
       list = list.filter(x => !hidMem.has(x.id));
       if (before) list = list.filter(x => x.sequence < before);
-      return json({ messages: list.slice(-limit).map(x => decorateMessage(x, myId, cid)), has_more: list.length > limit });
+      return json({
+        messages: list.slice(-limit).map(mapOut),
+        has_more: list.length > limit,
+        ...(isRoomsAlias ? { room_id: cid, last_sequence: conv.last_sequence || 0 } : {})
+      });
     }
     if (method === 'POST') {
       // F1: unverified accounts cannot send.
       if (me.email_verified === 0) return json({ error: 'email not verified', code: 'EMAIL_NOT_VERIFIED' }, 403);
+      if (me.agentScope && !roomCliApi().agentScopeAllows(me, 'post', cid)) return json({ error: 'forbidden' }, 403);
       if (conv.official || conv.kind === 'official') return bad('공식계정 방은 읽기 전용입니다');
       if (!await rateLimit('rl:msg:' + myId, 300)) return json({ error: 'too many requests', code: 'RATE_LIMITED' }, 429);
       const b = await readJson(request);
@@ -5329,7 +5439,7 @@ async function followedMap(userId) {
           if (hit) return json({ message: decorateMessage(rowToMessage(hit), myId, cid), duplicate: true }, 200);
         }
       }
-      let body = typeof b.body === 'string' ? b.body : '';
+      let body = typeof b.body === 'string' ? b.body : (typeof b.text === 'string' ? b.text : '');
       let metadata = {};
       const meta = b.metadata && typeof b.metadata === 'object' ? b.metadata : {};
       // A-6: media payloads may only reference http(s) URLs or server-issued
@@ -5426,6 +5536,7 @@ async function followedMap(userId) {
         title: me.display_name || me.handle || 'LUNO',
         body: notifyMessagePreview(kind, body),
       });
+      await roomCliApi().deliverMessageWebhooks(conv, msg, me);
       if (conv.official) {
         const acct = officialAccounts.get(conv.members.find(x => officialAccounts.has(x)));
         if (acct && kind === 'text') {
@@ -5435,7 +5546,8 @@ async function followedMap(userId) {
       }
       if (userKind(me) === 'bot') await persistAudit(myId, BOT_ONLY_KINDS.has(kind) ? 'bot.propose' : 'bot.post', cid, { kind, message_id: msg.id });
       const decorated = decorateMessage(msg, myId, cid);
-      return json({ ...decorated, message: decorated, duplicate: false }, 201);
+      const outMsg = isRoomsAlias ? roomCliApi().decorateCliMessage(decorated, cid) : decorated;
+      return json({ ...outMsg, message: outMsg, duplicate: false }, 201);
     }
   }
 // F9: unsend removes the attachment bytes with the metadata rows so an R2
@@ -8157,7 +8269,7 @@ const workerCore = {
         headers: origin ? {
           'Access-Control-Allow-Origin': origin,
           'Access-Control-Allow-Credentials': 'true',
-          'Access-Control-Allow-Headers': 'Authorization, Content-Type, Accept-Language, X-App-Build',
+          'Access-Control-Allow-Headers': 'Authorization, Content-Type, Accept-Language, X-App-Build, X-API-Key',
           'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
           'Vary': 'Origin',
         } : {},
@@ -9026,6 +9138,12 @@ const workerCore = {
       if (!authUser) {
         return json({ error: 'unauthorized' }, 401);
       }
+      if (userKind(authUser) === 'bot' && !isBotApiRoute(p, request.method)) {
+        return json({ error: 'forbidden' }, 403);
+      }
+      if (authUser.agentScope && !roomCliApi().isAgentKeyRouteAllowed(p, request.method)) {
+        return json({ error: 'forbidden' }, 403);
+      }
 
       // Management APIs must not inherit the permissions of a customer who
       // can merely open an official-account conversation.
@@ -9089,9 +9207,9 @@ const workerCore = {
         return json({ ticket, expires_in: 60 });
       }
 
-      // All conversation subresources share the same membership boundary.
-      const conversationPath = p.match(/^conversations\/([^/]+)(?:\/|$)/);
-      if (conversationPath && conversationPath[1] !== 'read-all' && conversationPath[1] !== 'join') {
+      // All conversation / room subresources share the same membership boundary.
+      const conversationPath = p.match(/^(?:conversations|rooms)\/([^/]+)(?:\/|$)/);
+      if (conversationPath && !(p.startsWith('conversations/') && (conversationPath[1] === 'read-all' || conversationPath[1] === 'join'))) {
         ensureKeepMemo(authUser.id);
         if (isDemoUser(env, authUser.id)) ensureDemoConversationsForUser(authUser.id);
         const resolvedCid = resolveConversationId(conversationPath[1], authUser.id);

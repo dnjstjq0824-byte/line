@@ -410,6 +410,22 @@ const LUNO_SCHEMA_PHASE1 = [
     bot_id TEXT NOT NULL, day TEXT NOT NULL, requests INTEGER NOT NULL DEFAULT 0,
     tokens INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (bot_id, day))`,
   `CREATE TABLE IF NOT EXISTS luno_bot_config (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
+  // lunotalk-cli: long-lived room-scoped agent API keys and signed room webhooks.
+  `CREATE TABLE IF NOT EXISTS luno_agent_keys (
+    id TEXT PRIMARY KEY, token_hash TEXT UNIQUE NOT NULL, user_id TEXT NOT NULL,
+    label TEXT NOT NULL DEFAULT '', rooms_json TEXT NOT NULL DEFAULT '["*"]',
+    ops_json TEXT NOT NULL DEFAULT '["read","post"]', expires_at INTEGER NOT NULL,
+    revoked INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS idx_agent_keys_hash ON luno_agent_keys(token_hash)`,
+  `CREATE INDEX IF NOT EXISTS idx_agent_keys_user ON luno_agent_keys(user_id, revoked)`,
+  `CREATE TABLE IF NOT EXISTS luno_room_webhooks (
+    id TEXT PRIMARY KEY, room_id TEXT NOT NULL, owner_id TEXT NOT NULL,
+    endpoint_url TEXT NOT NULL, secret TEXT NOT NULL,
+    events_json TEXT NOT NULL DEFAULT '["message.created"]',
+    ignore_bots INTEGER NOT NULL DEFAULT 1, active INTEGER NOT NULL DEFAULT 1,
+    last_status INTEGER NOT NULL DEFAULT 0, last_error TEXT NOT NULL DEFAULT '',
+    last_delivered_at TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS idx_room_webhooks_room ON luno_room_webhooks(room_id, active)`,
   // PC agent: durable rooms ship with the runtime schema, so a fresh D1 no
   // longer depends on a hand-applied migration. Same shapes as
   // migrations/20261105_durable_conversations.sql + 20261114_group_roles.sql;
