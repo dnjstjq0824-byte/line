@@ -896,6 +896,8 @@ ul, ol {list-style:none;margin:0;padding:0}
   border-top: 1px solid var(--ln-line);
 }
 .lx-composer {
+  position: relative;
+  z-index: 95;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   grid-template-areas: "input input" "tools send";
@@ -1150,7 +1152,7 @@ ul, ol {list-style:none;margin:0;padding:0}
   }
   .lx-more-item { min-height: 76px; }
   .keyboard-open .lx-shell.is-detail .lx-main { height: var(--lx-vv-h, 100dvh); }
-  .keyboard-open .lx-composer-dock { position: sticky; bottom: 0; z-index: 5; }
+  .keyboard-open .lx-composer-dock { position: sticky; bottom: 0; z-index: 95; }
 }
 
 /* Message hover toolbar is a mouse affordance; touch screens long-press for the same menu. */
