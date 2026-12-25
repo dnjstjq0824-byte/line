@@ -29,6 +29,8 @@ dist_worker/
 **/.kotlin/
 **/local.properties
 *.zip
+__pycache__/
+*.pyc
 *.sqlite
 *.sqlite3
 
