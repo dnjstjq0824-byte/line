@@ -11,6 +11,7 @@ import { requestWebNotifyPermission, syncWebPushSubscription, webNotifyEnabled }
 import {
   api,
   appVersion,
+  authedFetch,
   currentLocale,
   isDarkMode,
   note,
@@ -344,10 +345,156 @@ async function copyAgentKey() {
   }
 }
 
+interface WebhookRoomOption {
+  id: string
+  title: string
+  kind: string
+}
+
+interface RoomWebhookItem {
+  id: string
+  room_id: string
+  endpoint_url: string
+  events: string[]
+  ignore_bots: boolean
+  active: boolean
+  has_secret: boolean
+  last_status: number
+  last_error: string
+  last_delivered_at: string
+  created_at: string
+}
+
+const webhookRooms = ref<WebhookRoomOption[]>([])
+const selectedWebhookRoomId = ref('')
+const roomWebhooks = ref<RoomWebhookItem[]>([])
+const roomWebhooksLoaded = ref(false)
+const roomWebhookBusy = ref(false)
+const roomWebhookUrl = ref('')
+const roomWebhookSecretOnce = ref('')
+const roomWebhookNote = ref('')
+
+async function fetchWebhookRooms() {
+  try {
+    const res = await api<{ rooms: WebhookRoomOption[] }>('/api/v1/rooms', 'GET')
+    const list = res?.rooms || []
+    webhookRooms.value = list
+    if (!selectedWebhookRoomId.value || !list.some((r) => r.id === selectedWebhookRoomId.value)) {
+      const preferred = list.find((r) => r.kind === 'group') || list[0]
+      selectedWebhookRoomId.value = preferred ? preferred.id : ''
+    }
+    await fetchRoomWebhooks()
+  } catch {
+    webhookRooms.value = []
+    roomWebhooks.value = []
+    roomWebhooksLoaded.value = true
+  }
+}
+
+async function fetchRoomWebhooks() {
+  const rid = selectedWebhookRoomId.value
+  if (!rid) {
+    roomWebhooks.value = []
+    roomWebhooksLoaded.value = true
+    return
+  }
+  try {
+    const res = await api<{ webhooks: RoomWebhookItem[] }>('/api/v1/rooms/' + encodeURIComponent(rid) + '/webhooks', 'GET')
+    roomWebhooks.value = res?.webhooks || []
+  } catch (e) {
+    roomWebhooks.value = []
+    roomWebhookNote.value = (e as Error).message || ''
+  } finally {
+    roomWebhooksLoaded.value = true
+  }
+}
+
+function onWebhookRoomChange() {
+  roomWebhookSecretOnce.value = ''
+  roomWebhookNote.value = ''
+  void fetchRoomWebhooks()
+}
+
+async function registerRoomWebhook() {
+  const rid = selectedWebhookRoomId.value
+  const url = roomWebhookUrl.value.trim()
+  if (!rid || !url || roomWebhookBusy.value) return
+  roomWebhookBusy.value = true
+  roomWebhookNote.value = ''
+  roomWebhookSecretOnce.value = ''
+  try {
+    const res = await api<{ id: string; signing_secret_once?: string }>(
+      '/api/v1/rooms/' + encodeURIComponent(rid) + '/webhooks',
+      'POST',
+      { endpoint_url: url, events: ['message.created'], ignore_bots: true }
+    )
+    roomWebhookSecretOnce.value = res?.signing_secret_once || ''
+    roomWebhookUrl.value = ''
+    roomWebhookNote.value = t('mvRoomWebhookCreated')
+    await fetchRoomWebhooks()
+  } catch (e) {
+    roomWebhookNote.value = (e as Error).message || ''
+  } finally {
+    roomWebhookBusy.value = false
+  }
+}
+
+async function copyRoomWebhookSecret() {
+  if (!roomWebhookSecretOnce.value) return
+  try {
+    await navigator.clipboard.writeText(roomWebhookSecretOnce.value)
+    roomWebhookNote.value = t('mvRoomWebhookSecretCopied')
+  } catch {
+    roomWebhookNote.value = ''
+  }
+}
+
+async function testRoomWebhook(hookId: string) {
+  const rid = selectedWebhookRoomId.value
+  if (!rid || roomWebhookBusy.value) return
+  roomWebhookBusy.value = true
+  roomWebhookNote.value = ''
+  try {
+    const res = await authedFetch(
+      '/api/v1/rooms/' + encodeURIComponent(rid) + '/webhooks/' + encodeURIComponent(hookId) + '/test',
+      { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }
+    )
+    const body = await res.json().catch(() => ({})) as { delivered?: boolean; status?: number; error?: string }
+    if (body.delivered) {
+      roomWebhookNote.value = t('mvRoomWebhookTestOk').replace('{s}', String(body.status || res.status))
+    } else {
+      const reason = body.error || `HTTP ${body.status || res.status}`
+      roomWebhookNote.value = t('mvRoomWebhookTestFail').replace('{err}', reason)
+    }
+  } catch (e) {
+    roomWebhookNote.value = t('mvRoomWebhookTestFail').replace('{err}', (e as Error).message || 'network')
+  } finally {
+    await fetchRoomWebhooks()
+    roomWebhookBusy.value = false
+  }
+}
+
+async function deleteRoomWebhook(hookId: string) {
+  const rid = selectedWebhookRoomId.value
+  if (!rid || roomWebhookBusy.value) return
+  roomWebhookBusy.value = true
+  roomWebhookNote.value = ''
+  try {
+    await api('/api/v1/rooms/' + encodeURIComponent(rid) + '/webhooks/' + encodeURIComponent(hookId), 'DELETE')
+    roomWebhookNote.value = t('mvRoomWebhookDeleted')
+    await fetchRoomWebhooks()
+  } catch (e) {
+    roomWebhookNote.value = (e as Error).message || ''
+  } finally {
+    roomWebhookBusy.value = false
+  }
+}
+
 onMounted(() => {
   refreshNotifyState()
   void fetchPasskeys()
   void fetchAgentKeys()
+  void fetchWebhookRooms()
   void fetchSupportTickets()
   void api<Record<string, unknown>>('/api/v1/me/settings').then((prefs) => { linkPreviews.value = prefs.link_previews !== false }).catch(() => {})
 })
@@ -527,6 +674,71 @@ onMounted(() => {
               </div>
             </div>
             <div v-else-if="agentKeysLoaded" class="muted ln-small-note">{{ t('mvAgentKeyEmpty') }}</div>
+          </div>
+
+          <div class="setting-group ln-setting-card" data-testid="room-webhooks-card">
+            <div class="setting-toggle-row">
+              <strong class="ln-setting-heading"><LunoIcon name="globe" :size="15" /><span>{{ t('mvRoomWebhookTitle') }}</span></strong>
+              <button type="button" class="btn-secondary ln-btn-xs" :disabled="roomWebhookBusy || !selectedWebhookRoomId" @click="fetchRoomWebhooks">{{ t('mvRoomWebhookRefresh') }}</button>
+            </div>
+            <p class="muted ln-small-note">{{ t('mvRoomWebhookDesc') }}</p>
+            <template v-if="webhookRooms.length">
+              <label class="pc-input-row">
+                <span>{{ t('mvRoomWebhookRoomLabel') }}</span>
+                <select v-model="selectedWebhookRoomId" class="pc-login-input" data-testid="room-webhook-select" @change="onWebhookRoomChange">
+                  <option v-for="r in webhookRooms" :key="r.id" :value="r.id">
+                    {{ (r.title || r.id) + ' (' + r.kind + ') — ' + r.id }}
+                  </option>
+                </select>
+              </label>
+              <form class="ln-agent-key-form" @submit.prevent="registerRoomWebhook">
+                <input
+                  v-model="roomWebhookUrl"
+                  type="url"
+                  required
+                  data-testid="room-webhook-url-input"
+                  :placeholder="t('mvRoomWebhookUrlPh')"
+                  :aria-label="t('mvRoomWebhookUrlPh')"
+                  class="pc-login-input"
+                />
+                <button type="submit" class="btn-primary ln-agent-key-issue" data-testid="room-webhook-add-btn" :disabled="roomWebhookBusy || !roomWebhookUrl.trim()">
+                  {{ roomWebhookBusy ? t('profile_saving') : t('mvRoomWebhookAdd') }}
+                </button>
+              </form>
+              <div v-if="roomWebhookSecretOnce" class="ln-agent-key-reveal" data-testid="room-webhook-secret-once" role="status">
+                <small>{{ t('mvRoomWebhookSecretWarn') }}</small>
+                <div class="flex-row">
+                  <code class="ln-agent-key-code">{{ roomWebhookSecretOnce }}</code>
+                  <button type="button" class="btn-secondary ln-btn-xs" @click="copyRoomWebhookSecret">{{ t('mvRoomWebhookSecretCopy') }}</button>
+                </div>
+              </div>
+              <div v-if="roomWebhookNote" class="muted ln-small-note" data-testid="room-webhook-note" role="status">{{ roomWebhookNote }}</div>
+              <div v-if="roomWebhooks.length" class="ln-passkey-list">
+                <div v-for="wh in roomWebhooks" :key="wh.id" class="ln-webhook-item" data-testid="room-webhook-item">
+                  <code class="ln-webhook-url">{{ wh.endpoint_url }}</code>
+                  <div class="ln-webhook-meta">
+                    <span>
+                      {{ t('mvRoomWebhookStatus') }}:
+                      <strong>{{ wh.last_delivered_at ? (wh.last_status ? `HTTP ${wh.last_status}` : 'HTTP 0') : t('mvRoomWebhookPending') }}</strong>
+                    </span>
+                    <span v-if="wh.last_delivered_at">· {{ wh.last_delivered_at }}</span>
+                  </div>
+                  <div v-if="wh.last_error" class="ln-webhook-error" data-testid="room-webhook-last-error">
+                    <strong>{{ t('mvRoomWebhookErrorLabel') }}:</strong> {{ wh.last_error }}
+                  </div>
+                  <div class="ln-webhook-actions">
+                    <button type="button" class="btn-secondary ln-btn-xs" data-testid="room-webhook-test-btn" :disabled="roomWebhookBusy" @click="testRoomWebhook(wh.id)">
+                      {{ t('mvRoomWebhookTest') }}
+                    </button>
+                    <button type="button" class="btn-delete-keep" data-testid="room-webhook-delete-btn" :disabled="roomWebhookBusy" @click="deleteRoomWebhook(wh.id)">
+                      {{ t('mvPasskeyDelete') }}
+                    </button>
+                  </div>
+                </div>
+              </div>
+              <div v-else-if="roomWebhooksLoaded" class="muted ln-small-note">{{ t('mvRoomWebhookEmpty') }}</div>
+            </template>
+            <div v-else-if="roomWebhooksLoaded" class="muted ln-small-note">{{ t('mvRoomWebhookNoRooms') }}</div>
           </div>
 
           <div class="setting-group ln-setting-card">
@@ -757,6 +969,43 @@ onMounted(() => {
 }
 .ln-agent-key-meta { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .ln-agent-key-meta strong { font-size: 12.5px; color: var(--ln-text); }
+.ln-webhook-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--ln-line);
+  background: var(--ln-surface);
+  min-width: 0;
+}
+.ln-webhook-url {
+  font-size: 12px;
+  word-break: break-all;
+  color: var(--ln-text);
+  font-weight: 600;
+}
+.ln-webhook-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 11.5px;
+  color: var(--ln-muted);
+}
+.ln-webhook-error {
+  padding: 6px 8px;
+  border-radius: 8px;
+  font-size: 11.5px;
+  word-break: break-word;
+  background: color-mix(in srgb, var(--ln-danger, #ef4444) 10%, transparent);
+  color: var(--ln-danger, #ef4444);
+}
+.ln-webhook-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
 .ln-qr-approve-row { display: flex; flex-wrap: wrap; gap: 8px; }
 .ln-qr-approve-row input { flex: 1 1 120px; min-width: 0; }
 .ln-action-pair { display: flex; gap: 8px; }

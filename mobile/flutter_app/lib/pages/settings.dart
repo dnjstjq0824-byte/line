@@ -248,6 +248,18 @@ class SettingsPage extends StatelessWidget {
                   chevron: true,
                   onTap: () => _agentKeysDialog(context),
                 ),
+                const _RowDivider(),
+                _ActionRow(
+                  rowKey: const ValueKey('room-webhooks-row'),
+                  icon: Icons.webhook_outlined,
+                  title: context.l10n.roomWebhookTitle,
+                  subtitle: context.l10n.roomWebhookSubtitle,
+                  ink: ink,
+                  sub: sub,
+                  dark: dark,
+                  chevron: true,
+                  onTap: () => _roomWebhooksDialog(context),
+                ),
               ],
             ),
             _Section(
@@ -687,6 +699,249 @@ Future<void> _agentKeysDialog(BuildContext context) async {
                           ],
                         ),
                       ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialog).pop(),
+              child: Text(l10n.agentKeyCloseBtn),
+            ),
+          ],
+        );
+      },
+    ),
+  );
+}
+
+Future<void> _roomWebhooksDialog(BuildContext context) async {
+  final session = SessionScope.of(context, listen: false);
+  final l10n = context.l10n;
+  final urlCtrl = TextEditingController();
+  final rooms = session.chats
+      .whereType<Map>()
+      .map((e) => Map<String, dynamic>.from(e))
+      .where((r) => '${r['id'] ?? ''}'.isNotEmpty)
+      .toList();
+  rooms.sort((a, b) => (a['kind'] == 'group' ? 0 : 1).compareTo(b['kind'] == 'group' ? 0 : 1));
+  String selectedRoomId = rooms.isNotEmpty ? '${rooms.first['id']}' : '';
+  bool busy = false;
+  bool loaded = false;
+  String? revealedSecret;
+  String? statusNote;
+
+  await showDialog<void>(
+    context: context,
+    builder: (dialog) => StatefulBuilder(
+      builder: (ctx, setState) {
+        if (!loaded) {
+          loaded = true;
+          if (selectedRoomId.isNotEmpty) {
+            session.loadRoomWebhooks(selectedRoomId).then((_) {
+              if (ctx.mounted) setState(() {});
+            });
+          }
+        }
+        return AlertDialog(
+          title: Text(l10n.roomWebhookTitle),
+          content: SizedBox(
+            width: 360,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (rooms.isEmpty)
+                    Text(l10n.roomWebhookNoRoomsLabel, style: const TextStyle(fontSize: 13))
+                  else ...[
+                    Text(l10n.roomWebhookRoomLabel, style: const TextStyle(fontSize: HarborType.small, fontWeight: FontWeight.w600)),
+                    const SizedBox(height: 4),
+                    DropdownButton<String>(
+                      key: const ValueKey('room-webhook-room-select'),
+                      isExpanded: true,
+                      value: selectedRoomId,
+                      items: rooms
+                          .map((r) => DropdownMenuItem<String>(
+                                value: '${r['id']}',
+                                child: Text(
+                                  '${(r['title'] ?? '').toString().isNotEmpty ? r['title'] : r['id']} (${r['kind'] ?? ''})',
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ))
+                          .toList(),
+                      onChanged: busy
+                          ? null
+                          : (val) {
+                              if (val == null || val == selectedRoomId) return;
+                              setState(() {
+                                selectedRoomId = val;
+                                revealedSecret = null;
+                                statusNote = null;
+                              });
+                              session.loadRoomWebhooks(val).then((_) {
+                                if (ctx.mounted) setState(() {});
+                              });
+                            },
+                    ),
+                    const SizedBox(height: 8),
+                    TextField(
+                      key: const ValueKey('room-webhook-url-input'),
+                      controller: urlCtrl,
+                      keyboardType: TextInputType.url,
+                      decoration: InputDecoration(
+                        labelText: l10n.roomWebhookUrlHint,
+                        isDense: true,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    FilledButton(
+                      key: const ValueKey('room-webhook-add-btn'),
+                      onPressed: busy
+                          ? null
+                          : () async {
+                              final raw = urlCtrl.text.trim();
+                              if (raw.isEmpty || selectedRoomId.isEmpty) return;
+                              setState(() {
+                                busy = true;
+                                revealedSecret = null;
+                                statusNote = null;
+                              });
+                              final sec = await session.createRoomWebhook(
+                                roomId: selectedRoomId,
+                                endpointUrl: raw,
+                              );
+                              if (!ctx.mounted) return;
+                              setState(() {
+                                busy = false;
+                                revealedSecret = sec;
+                                if (sec != null && sec.isNotEmpty) {
+                                  urlCtrl.clear();
+                                } else if (session.error.isNotEmpty) {
+                                  statusNote = session.error;
+                                }
+                              });
+                            },
+                      child: Text(l10n.roomWebhookAddBtn),
+                    ),
+                    if (revealedSecret != null && revealedSecret!.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      Container(
+                        key: const ValueKey('room-webhook-secret-once'),
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(HarborRadius.control),
+                          border: Border.all(color: Theme.of(ctx).colorScheme.primary.withValues(alpha: 0.4)),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Text(l10n.roomWebhookSecretOnceWarn,
+                                style: const TextStyle(fontSize: HarborType.small, fontWeight: FontWeight.w600)),
+                            const SizedBox(height: 6),
+                            SelectableText(revealedSecret!, style: const TextStyle(fontSize: HarborType.small)),
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: TextButton(
+                                onPressed: () async {
+                                  await Clipboard.setData(ClipboardData(text: revealedSecret!));
+                                  if (ctx.mounted) setState(() => statusNote = l10n.roomWebhookSecretCopied);
+                                },
+                                child: Text(l10n.agentKeyCopyBtn),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                    if ((statusNote ?? '').isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      Text(statusNote!, style: const TextStyle(fontSize: HarborType.small)),
+                    ],
+                    if ((session.roomWebhookError ?? '').isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      Text(session.roomWebhookError!,
+                          style: TextStyle(fontSize: HarborType.small, color: Theme.of(ctx).colorScheme.error)),
+                    ],
+                    const SizedBox(height: 12),
+                    if (session.roomWebhooks.isEmpty)
+                      Text(l10n.roomWebhookEmptyLabel, style: const TextStyle(fontSize: 12.5))
+                    else
+                      for (final w in session.roomWebhooks)
+                        Container(
+                          margin: const EdgeInsets.only(bottom: 8),
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(HarborRadius.control),
+                            border: Border.all(color: Theme.of(ctx).dividerColor.withValues(alpha: 0.35)),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              SelectableText('${w['endpoint_url'] ?? ''}',
+                                  style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5)),
+                              const SizedBox(height: 4),
+                              Text(
+                                w['last_delivered_at']?.toString().isNotEmpty == true
+                                    ? 'HTTP ${w['last_status'] ?? 0} · ${w['last_delivered_at']}'
+                                    : l10n.roomWebhookPendingLabel,
+                                style: const TextStyle(fontSize: 11.5),
+                              ),
+                              if ('${w['last_error'] ?? ''}'.isNotEmpty) ...[
+                                const SizedBox(height: 4),
+                                Text(
+                                  'last_error: ${w['last_error']}',
+                                  style: TextStyle(fontSize: 11.5, color: Theme.of(ctx).colorScheme.error),
+                                ),
+                              ],
+                              const SizedBox(height: 6),
+                              Wrap(
+                                spacing: 8,
+                                children: [
+                                  OutlinedButton(
+                                    onPressed: busy
+                                        ? null
+                                        : () async {
+                                            setState(() {
+                                              busy = true;
+                                              statusNote = null;
+                                            });
+                                            final out = await session.testRoomWebhook(
+                                              roomId: selectedRoomId,
+                                              webhookId: '${w['id']}',
+                                            );
+                                            if (!ctx.mounted) return;
+                                            setState(() {
+                                              busy = false;
+                                              statusNote = out['delivered'] == true
+                                                  ? 'HTTP ${out['status'] ?? 200}'
+                                                  : '${out['error'] ?? 'failed'}';
+                                            });
+                                          },
+                                    child: Text(l10n.roomWebhookTestBtn),
+                                  ),
+                                  TextButton(
+                                    onPressed: busy
+                                        ? null
+                                        : () async {
+                                            setState(() {
+                                              busy = true;
+                                              statusNote = null;
+                                            });
+                                            await session.deleteRoomWebhook(
+                                              roomId: selectedRoomId,
+                                              webhookId: '${w['id']}',
+                                            );
+                                            if (ctx.mounted) setState(() => busy = false);
+                                          },
+                                    child: Text(l10n.roomWebhookDeleteBtn),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                  ],
                 ],
               ),
             ),

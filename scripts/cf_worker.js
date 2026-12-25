@@ -8093,12 +8093,12 @@ async function downloadPage(env, url) {
 const LATEST_ANDROID_BUILD = {
   platform: 'android',
   version: '2.0.0',
-  build: 33,
+  build: 34,
   package: 'com.lunotalk.messenger',
   assets: [
-    { abi: 'arm64-v8a', label: 'arm64', recommended: true, file: 'luno-messenger-arm64.apk', size_bytes: 44680531, sha256: '6CF9CA9B62FC7B4B8D2EDAFF74CA2D9DD1C70F05B45D749B6AB09F1764DF95CE', url: 'https://github.com/dnjstjq0824-byte/line/releases/download/v2.0.0-build33/luno-messenger-arm64.apk' },
-    { abi: 'armeabi-v7a', label: 'arm32', file: 'luno-messenger-arm32.apk', size_bytes: 35700675, sha256: 'F9A8D65B21D25635FE6F40C5D96F36CD4B9C05CE0F19FE5277F33A660BEAB971', url: 'https://github.com/dnjstjq0824-byte/line/releases/download/v2.0.0-build33/luno-messenger-arm32.apk' },
-    { abi: 'x86_64', label: 'x86_64', file: 'luno-messenger-x86_64.apk', size_bytes: 51201351, sha256: 'C6FA44694A8CAE898FF8F8FA7D834B1AA179284937EB578FA8F9A29577E8DE07', url: 'https://github.com/dnjstjq0824-byte/line/releases/download/v2.0.0-build33/luno-messenger-x86_64.apk' },
+    { abi: 'arm64-v8a', label: 'arm64', recommended: true, file: 'luno-messenger-arm64.apk', size_bytes: 44680723, sha256: 'C23A4862A623D669F7D3F6C3FC9F8E69DA93394EA21C2C989B28DAFB17CD3FEB', url: 'https://github.com/dnjstjq0824-byte/line/releases/download/v2.0.0-build34/luno-messenger-arm64.apk' },
+    { abi: 'armeabi-v7a', label: 'arm32', file: 'luno-messenger-arm32.apk', size_bytes: 35733639, sha256: 'D75EBAD1D4629C4E2E5F60A2449E54823D8FF804128E949050A2A54FDEBBA7C7', url: 'https://github.com/dnjstjq0824-byte/line/releases/download/v2.0.0-build34/luno-messenger-arm32.apk' },
+    { abi: 'x86_64', label: 'x86_64', file: 'luno-messenger-x86_64.apk', size_bytes: 51201547, sha256: 'BBED875162292D9AFBDDBFAA44E904B0D058E8C816AF573D5547D90C607072DA', url: 'https://github.com/dnjstjq0824-byte/line/releases/download/v2.0.0-build34/luno-messenger-x86_64.apk' },
   ],
 };
 

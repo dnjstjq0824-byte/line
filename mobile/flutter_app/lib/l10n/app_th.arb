@@ -734,5 +734,17 @@
   "agentKeyRevokedLabel": "เพิกถอนแล้ว",
   "agentKeyRevokeBtn": "เพิกถอน",
   "agentKeyEmptyLabel": "ยังไม่มีคีย์ API",
-  "agentKeyCloseBtn": "ปิด"
+  "agentKeyCloseBtn": "ปิด",
+  "roomWebhookTitle": "เว็บฮุกห้องแชท",
+  "roomWebhookSubtitle": "ส่งเว็บฮุก HTTPS ทันทีเมื่อมีข้อความใหม่",
+  "roomWebhookRoomLabel": "ห้องแชทเป้าหมาย",
+  "roomWebhookUrlHint": "URL เว็บฮุก HTTPS",
+  "roomWebhookAddBtn": "เพิ่มเว็บฮุก",
+  "roomWebhookSecretOnceWarn": "แสดง signing_secret ครั้งเดียวเพื่อความปลอดภัย กรุณาคัดลอกตอนนี้",
+  "roomWebhookSecretCopied": "คัดลอก signing_secret แล้ว",
+  "roomWebhookTestBtn": "ส่งทดสอบ",
+  "roomWebhookDeleteBtn": "ลบ",
+  "roomWebhookEmptyLabel": "ยังไม่มีเว็บฮุกในห้องนี้",
+  "roomWebhookNoRoomsLabel": "ไม่มีห้องแชทสำหรับตั้งค่าเว็บฮุก",
+  "roomWebhookPendingLabel": "ยังไม่เคยส่ง"
 }

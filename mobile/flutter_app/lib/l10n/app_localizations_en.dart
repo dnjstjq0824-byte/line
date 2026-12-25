@@ -2374,4 +2374,42 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get agentKeyCloseBtn => 'Close';
+
+  @override
+  String get roomWebhookTitle => 'Room Webhooks';
+
+  @override
+  String get roomWebhookSubtitle =>
+      'Deliver real-time HTTPS webhooks on new messages';
+
+  @override
+  String get roomWebhookRoomLabel => 'Target room';
+
+  @override
+  String get roomWebhookUrlHint => 'Webhook HTTPS URL';
+
+  @override
+  String get roomWebhookAddBtn => 'Add webhook';
+
+  @override
+  String get roomWebhookSecretOnceWarn =>
+      'Shown once for security. Copy and store this signing_secret now.';
+
+  @override
+  String get roomWebhookSecretCopied => 'signing_secret copied.';
+
+  @override
+  String get roomWebhookTestBtn => 'Send test';
+
+  @override
+  String get roomWebhookDeleteBtn => 'Delete';
+
+  @override
+  String get roomWebhookEmptyLabel => 'No webhooks registered for this room.';
+
+  @override
+  String get roomWebhookNoRoomsLabel => 'No rooms available for webhooks.';
+
+  @override
+  String get roomWebhookPendingLabel => 'Not sent yet';
 }

@@ -2345,4 +2345,41 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get agentKeyCloseBtn => '닫기';
+
+  @override
+  String get roomWebhookTitle => '방 웹훅';
+
+  @override
+  String get roomWebhookSubtitle => '새 메시지 수신 시 HTTPS URL로 실시간 웹훅 전송';
+
+  @override
+  String get roomWebhookRoomLabel => '대상 대화방';
+
+  @override
+  String get roomWebhookUrlHint => '웹훅 HTTPS URL 입력';
+
+  @override
+  String get roomWebhookAddBtn => '웹훅 등록';
+
+  @override
+  String get roomWebhookSecretOnceWarn =>
+      '보안을 위해 signing_secret은 지금 한 번만 표시됩니다. 안전하게 복사해 두세요.';
+
+  @override
+  String get roomWebhookSecretCopied => 'signing_secret을 클립보드에 복사했습니다.';
+
+  @override
+  String get roomWebhookTestBtn => '테스트 발송';
+
+  @override
+  String get roomWebhookDeleteBtn => '삭제';
+
+  @override
+  String get roomWebhookEmptyLabel => '선택한 방에 등록된 웹훅이 없습니다.';
+
+  @override
+  String get roomWebhookNoRoomsLabel => '웹훅을 설정할 수 있는 대화방이 없습니다.';
+
+  @override
+  String get roomWebhookPendingLabel => '미전송';
 }

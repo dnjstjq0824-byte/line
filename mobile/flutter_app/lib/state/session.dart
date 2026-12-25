@@ -3077,6 +3077,81 @@ class SessionController extends ChangeNotifier {
     });
   }
 
+  /// lunotalk-cli / room webhooks (`luno_room_webhooks`): list / add / test / delete.
+  List<Map<String, dynamic>> roomWebhooks = [];
+  String? roomWebhookError;
+
+  Future<void> loadRoomWebhooks(String roomId) async {
+    roomWebhookError = null;
+    if (roomId.isEmpty) {
+      roomWebhooks = [];
+      notifyListeners();
+      return;
+    }
+    try {
+      final res = await api.call('/api/v1/rooms/$roomId/webhooks');
+      final raw = (res['webhooks'] as List?) ?? const [];
+      roomWebhooks = raw
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
+    } catch (e) {
+      roomWebhooks = [];
+      roomWebhookError = e.toString().replaceFirst('Exception: ', '');
+    }
+    notifyListeners();
+  }
+
+  Future<String?> createRoomWebhook({
+    required String roomId,
+    required String endpointUrl,
+  }) async {
+    String? secretOnce;
+    roomWebhookError = null;
+    await run(() async {
+      final res = await api.call(
+        '/api/v1/rooms/$roomId/webhooks',
+        method: 'POST',
+        data: {
+          'endpoint_url': endpointUrl.trim(),
+          'events': const ['message.created'],
+          'ignore_bots': true,
+        },
+      );
+      secretOnce = res['signing_secret_once'] as String?;
+      await loadRoomWebhooks(roomId);
+    });
+    return secretOnce;
+  }
+
+  Future<Map<String, dynamic>> testRoomWebhook({
+    required String roomId,
+    required String webhookId,
+  }) async {
+    try {
+      final res = await api.call(
+        '/api/v1/rooms/$roomId/webhooks/$webhookId/test',
+        method: 'POST',
+        data: const {},
+      );
+      return {'delivered': res['delivered'] == true, 'status': res['status'], 'error': res['error'] ?? ''};
+    } catch (e) {
+      return {'delivered': false, 'error': e.toString().replaceFirst('Exception: ', '')};
+    } finally {
+      await loadRoomWebhooks(roomId);
+    }
+  }
+
+  Future<void> deleteRoomWebhook({
+    required String roomId,
+    required String webhookId,
+  }) async {
+    await run(() async {
+      await api.call('/api/v1/rooms/$roomId/webhooks/$webhookId', method: 'DELETE');
+      await loadRoomWebhooks(roomId);
+    });
+  }
+
   Future<void> fileSupportTicket(String category, String body) {
     return run(() async {
       await api.call('/api/v1/support/tickets', method: 'POST', data: {

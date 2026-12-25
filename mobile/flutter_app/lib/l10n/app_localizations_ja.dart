@@ -2344,4 +2344,41 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get agentKeyCloseBtn => '閉じる';
+
+  @override
+  String get roomWebhookTitle => 'ルーム Webhook';
+
+  @override
+  String get roomWebhookSubtitle => '新規メッセージ時に指定 HTTPS URL へ即時送信';
+
+  @override
+  String get roomWebhookRoomLabel => '対象ルーム';
+
+  @override
+  String get roomWebhookUrlHint => 'Webhook HTTPS URL';
+
+  @override
+  String get roomWebhookAddBtn => 'Webhook 登録';
+
+  @override
+  String get roomWebhookSecretOnceWarn =>
+      'セキュリティのため signing_secret は今回のみ表示されます。今すぐコピーしてください。';
+
+  @override
+  String get roomWebhookSecretCopied => 'signing_secret をコピーしました。';
+
+  @override
+  String get roomWebhookTestBtn => 'テスト送信';
+
+  @override
+  String get roomWebhookDeleteBtn => '削除';
+
+  @override
+  String get roomWebhookEmptyLabel => 'このルームに Webhook はありません。';
+
+  @override
+  String get roomWebhookNoRoomsLabel => 'Webhook を設定できるルームがありません。';
+
+  @override
+  String get roomWebhookPendingLabel => '未送信';
 }

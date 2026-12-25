@@ -734,5 +734,17 @@
   "agentKeyRevokedLabel": "無効化済み",
   "agentKeyRevokeBtn": "無効化",
   "agentKeyEmptyLabel": "発行済みのキーはありません。",
-  "agentKeyCloseBtn": "閉じる"
+  "agentKeyCloseBtn": "閉じる",
+  "roomWebhookTitle": "ルーム Webhook",
+  "roomWebhookSubtitle": "新規メッセージ時に指定 HTTPS URL へ即時送信",
+  "roomWebhookRoomLabel": "対象ルーム",
+  "roomWebhookUrlHint": "Webhook HTTPS URL",
+  "roomWebhookAddBtn": "Webhook 登録",
+  "roomWebhookSecretOnceWarn": "セキュリティのため signing_secret は今回のみ表示されます。今すぐコピーしてください。",
+  "roomWebhookSecretCopied": "signing_secret をコピーしました。",
+  "roomWebhookTestBtn": "テスト送信",
+  "roomWebhookDeleteBtn": "削除",
+  "roomWebhookEmptyLabel": "このルームに Webhook はありません。",
+  "roomWebhookNoRoomsLabel": "Webhook を設定できるルームがありません。",
+  "roomWebhookPendingLabel": "未送信"
 }

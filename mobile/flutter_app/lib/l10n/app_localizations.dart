@@ -4511,6 +4511,78 @@ abstract class AppLocalizations {
   /// In ko, this message translates to:
   /// **'닫기'**
   String get agentKeyCloseBtn;
+
+  /// Room Webhook UI: roomWebhookTitle
+  ///
+  /// In ko, this message translates to:
+  /// **'방 웹훅'**
+  String get roomWebhookTitle;
+
+  /// Room Webhook UI: roomWebhookSubtitle
+  ///
+  /// In ko, this message translates to:
+  /// **'새 메시지 수신 시 HTTPS URL로 실시간 웹훅 전송'**
+  String get roomWebhookSubtitle;
+
+  /// Room Webhook UI: roomWebhookRoomLabel
+  ///
+  /// In ko, this message translates to:
+  /// **'대상 대화방'**
+  String get roomWebhookRoomLabel;
+
+  /// Room Webhook UI: roomWebhookUrlHint
+  ///
+  /// In ko, this message translates to:
+  /// **'웹훅 HTTPS URL 입력'**
+  String get roomWebhookUrlHint;
+
+  /// Room Webhook UI: roomWebhookAddBtn
+  ///
+  /// In ko, this message translates to:
+  /// **'웹훅 등록'**
+  String get roomWebhookAddBtn;
+
+  /// Room Webhook UI: roomWebhookSecretOnceWarn
+  ///
+  /// In ko, this message translates to:
+  /// **'보안을 위해 signing_secret은 지금 한 번만 표시됩니다. 안전하게 복사해 두세요.'**
+  String get roomWebhookSecretOnceWarn;
+
+  /// Room Webhook UI: roomWebhookSecretCopied
+  ///
+  /// In ko, this message translates to:
+  /// **'signing_secret을 클립보드에 복사했습니다.'**
+  String get roomWebhookSecretCopied;
+
+  /// Room Webhook UI: roomWebhookTestBtn
+  ///
+  /// In ko, this message translates to:
+  /// **'테스트 발송'**
+  String get roomWebhookTestBtn;
+
+  /// Room Webhook UI: roomWebhookDeleteBtn
+  ///
+  /// In ko, this message translates to:
+  /// **'삭제'**
+  String get roomWebhookDeleteBtn;
+
+  /// Room Webhook UI: roomWebhookEmptyLabel
+  ///
+  /// In ko, this message translates to:
+  /// **'선택한 방에 등록된 웹훅이 없습니다.'**
+  String get roomWebhookEmptyLabel;
+
+  /// Room Webhook UI: roomWebhookNoRoomsLabel
+  ///
+  /// In ko, this message translates to:
+  /// **'웹훅을 설정할 수 있는 대화방이 없습니다.'**
+  String get roomWebhookNoRoomsLabel;
+
+  /// Room Webhook UI: roomWebhookPendingLabel
+  ///
+  /// In ko, this message translates to:
+  /// **'미전송'**
+  String get roomWebhookPendingLabel;
 }
 
 class _AppLocalizationsDelegate

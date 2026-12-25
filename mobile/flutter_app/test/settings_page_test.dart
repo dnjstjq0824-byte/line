@@ -138,4 +138,23 @@ void main() {
     expect(find.byKey(const ValueKey('agent-key-scope-write')), findsOneWidget);
     expect(find.byKey(const ValueKey('agent-key-issue-btn')), findsOneWidget);
   });
+
+  testWidgets('room webhooks dialog opens from settings with room selector and url input',
+      (WidgetTester tester) async {
+    final s = _fixture();
+    s.chats = [
+      {'id': 'f191dcab-2591-4853-a2b0-a4af634b2e9c', 'title': '단톡방', 'kind': 'group'},
+    ];
+    await tester.pumpWidget(_wrap(s));
+    await tester.pumpAndSettle();
+    final row = find.byKey(const ValueKey('room-webhooks-row'));
+    await tester.ensureVisible(row);
+    await tester.pumpAndSettle();
+    expect(find.text('방 웹훅'), findsOneWidget);
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('room-webhook-room-select')), findsOneWidget);
+    expect(find.byKey(const ValueKey('room-webhook-url-input')), findsOneWidget);
+    expect(find.byKey(const ValueKey('room-webhook-add-btn')), findsOneWidget);
+  });
 }

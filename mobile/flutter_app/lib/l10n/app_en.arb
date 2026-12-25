@@ -734,5 +734,17 @@
   "agentKeyRevokedLabel": "Revoked",
   "agentKeyRevokeBtn": "Revoke",
   "agentKeyEmptyLabel": "No agent API keys yet.",
-  "agentKeyCloseBtn": "Close"
+  "agentKeyCloseBtn": "Close",
+  "roomWebhookTitle": "Room Webhooks",
+  "roomWebhookSubtitle": "Deliver real-time HTTPS webhooks on new messages",
+  "roomWebhookRoomLabel": "Target room",
+  "roomWebhookUrlHint": "Webhook HTTPS URL",
+  "roomWebhookAddBtn": "Add webhook",
+  "roomWebhookSecretOnceWarn": "Shown once for security. Copy and store this signing_secret now.",
+  "roomWebhookSecretCopied": "signing_secret copied.",
+  "roomWebhookTestBtn": "Send test",
+  "roomWebhookDeleteBtn": "Delete",
+  "roomWebhookEmptyLabel": "No webhooks registered for this room.",
+  "roomWebhookNoRoomsLabel": "No rooms available for webhooks.",
+  "roomWebhookPendingLabel": "Not sent yet"
 }

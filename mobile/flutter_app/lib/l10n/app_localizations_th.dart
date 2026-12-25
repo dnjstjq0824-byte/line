@@ -2363,4 +2363,41 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get agentKeyCloseBtn => 'ปิด';
+
+  @override
+  String get roomWebhookTitle => 'เว็บฮุกห้องแชท';
+
+  @override
+  String get roomWebhookSubtitle => 'ส่งเว็บฮุก HTTPS ทันทีเมื่อมีข้อความใหม่';
+
+  @override
+  String get roomWebhookRoomLabel => 'ห้องแชทเป้าหมาย';
+
+  @override
+  String get roomWebhookUrlHint => 'URL เว็บฮุก HTTPS';
+
+  @override
+  String get roomWebhookAddBtn => 'เพิ่มเว็บฮุก';
+
+  @override
+  String get roomWebhookSecretOnceWarn =>
+      'แสดง signing_secret ครั้งเดียวเพื่อความปลอดภัย กรุณาคัดลอกตอนนี้';
+
+  @override
+  String get roomWebhookSecretCopied => 'คัดลอก signing_secret แล้ว';
+
+  @override
+  String get roomWebhookTestBtn => 'ส่งทดสอบ';
+
+  @override
+  String get roomWebhookDeleteBtn => 'ลบ';
+
+  @override
+  String get roomWebhookEmptyLabel => 'ยังไม่มีเว็บฮุกในห้องนี้';
+
+  @override
+  String get roomWebhookNoRoomsLabel => 'ไม่มีห้องแชทสำหรับตั้งค่าเว็บฮุก';
+
+  @override
+  String get roomWebhookPendingLabel => 'ยังไม่เคยส่ง';
 }

@@ -3239,5 +3239,53 @@
   "agentKeyCloseBtn": "닫기",
   "@agentKeyCloseBtn": {
     "description": "Agent API Key UI: agentKeyCloseBtn"
+  },
+  "roomWebhookTitle": "방 웹훅",
+  "@roomWebhookTitle": {
+    "description": "Room Webhook UI: roomWebhookTitle"
+  },
+  "roomWebhookSubtitle": "새 메시지 수신 시 HTTPS URL로 실시간 웹훅 전송",
+  "@roomWebhookSubtitle": {
+    "description": "Room Webhook UI: roomWebhookSubtitle"
+  },
+  "roomWebhookRoomLabel": "대상 대화방",
+  "@roomWebhookRoomLabel": {
+    "description": "Room Webhook UI: roomWebhookRoomLabel"
+  },
+  "roomWebhookUrlHint": "웹훅 HTTPS URL 입력",
+  "@roomWebhookUrlHint": {
+    "description": "Room Webhook UI: roomWebhookUrlHint"
+  },
+  "roomWebhookAddBtn": "웹훅 등록",
+  "@roomWebhookAddBtn": {
+    "description": "Room Webhook UI: roomWebhookAddBtn"
+  },
+  "roomWebhookSecretOnceWarn": "보안을 위해 signing_secret은 지금 한 번만 표시됩니다. 안전하게 복사해 두세요.",
+  "@roomWebhookSecretOnceWarn": {
+    "description": "Room Webhook UI: roomWebhookSecretOnceWarn"
+  },
+  "roomWebhookSecretCopied": "signing_secret을 클립보드에 복사했습니다.",
+  "@roomWebhookSecretCopied": {
+    "description": "Room Webhook UI: roomWebhookSecretCopied"
+  },
+  "roomWebhookTestBtn": "테스트 발송",
+  "@roomWebhookTestBtn": {
+    "description": "Room Webhook UI: roomWebhookTestBtn"
+  },
+  "roomWebhookDeleteBtn": "삭제",
+  "@roomWebhookDeleteBtn": {
+    "description": "Room Webhook UI: roomWebhookDeleteBtn"
+  },
+  "roomWebhookEmptyLabel": "선택한 방에 등록된 웹훅이 없습니다.",
+  "@roomWebhookEmptyLabel": {
+    "description": "Room Webhook UI: roomWebhookEmptyLabel"
+  },
+  "roomWebhookNoRoomsLabel": "웹훅을 설정할 수 있는 대화방이 없습니다.",
+  "@roomWebhookNoRoomsLabel": {
+    "description": "Room Webhook UI: roomWebhookNoRoomsLabel"
+  },
+  "roomWebhookPendingLabel": "미전송",
+  "@roomWebhookPendingLabel": {
+    "description": "Room Webhook UI: roomWebhookPendingLabel"
   }
 }

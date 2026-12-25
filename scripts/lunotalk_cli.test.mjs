@@ -199,6 +199,19 @@ test('lunotalk-cli: room webhooks validate HTTPS, deliver HMAC-signed events, sk
     assert.equal(deliveries.length, 2);
     assert.equal(JSON.parse(deliveries[1].body).event, 'luno.webhook_test');
 
+    // Failed webhook records last_error for UI diagnosis
+    const failReg = await api(`rooms/${room.id}/webhooks`, 'POST', { endpoint_url: 'https://hooks.example.test/fail' }, ownerTok);
+    assert.equal(failReg.status, 201);
+    const failHook = await failReg.json();
+    globalThis.fetch = async () => new Response('down', { status: 503 });
+    const failTest = await api(`rooms/${room.id}/webhooks/${failHook.id}/test`, 'POST', {}, ownerTok);
+    assert.equal(failTest.status, 502);
+    const listAfterFail = await (await api(`rooms/${room.id}/webhooks`, 'GET', null, ownerTok)).json();
+    const recordedFail = listAfterFail.webhooks.find((w) => w.id === failHook.id);
+    assert.equal(recordedFail.last_status, 503);
+    assert.equal(recordedFail.last_error, 'HTTP 503');
+    assert.equal(await (await api(`rooms/${room.id}/webhooks/${failHook.id}`, 'DELETE', null, ownerTok)).status, 200);
+
     // Delete stops deliveries
     assert.equal((await api(`rooms/${room.id}/webhooks/${hook.id}`, 'DELETE', null, ownerTok)).status, 200);
     assert.equal((await api(`rooms/${room.id}/messages`, 'POST', { text: 'after delete' }, memberTok)).status, 201);
